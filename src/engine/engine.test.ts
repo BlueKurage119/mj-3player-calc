@@ -354,51 +354,52 @@ describe('F3-1 計算エンジン (Issue #138)', () => {
       assertNo2m8mInSearch(input, yakuhaiRule, 2, OPTS_A);
     });
 
-    it('F31-A4: B′(M=2)は維持打牌で有効牌を増やし構成Aより ev が大きく、向聴を増やす打牌は方針に現れず、差の不変条件を満たす', () => {
+    // F31-A4: 同期計算が長いため 3 件に分割(Issue #146)
+    const a4Hand = parseHand('11z1p9s');
+    const a4Input: Input = {
+      hand: a4Hand,
+      melds: [
+        { type: 'pon', tile: { type: 'z', n: 7 } },
+        { type: 'pon', tile: { type: 'z', n: 6 } },
+        { type: 'pon', tile: { type: 'z', n: 5 } }
+      ],
+      dora: [],
+      nuki: 0
+    };
+    const a4T = 3;
+
+    it('F31-A4-1: B′(M=2)は維持打牌で有効牌を増やし構成Aより ev が大きく、s0=1 の M=0 は構成Aと同値', () => {
       // 副露3つ(ポン7z・ポン6z・ポン5z) + 手牌4枚: 11z 1p 9s (s0=1=s_ref, T=3)
       // 端牌 1p・9s を中張牌(3p〜7p・3s〜7s 等)へ振り替える維持打牌で有効牌が増えるため
       // B′ の ev が構成Aより大きくなる。s0=1 では M=0 は維持が起きず A と一致する
       // (§3.6a 退化特性)ので M=2 で検査する。維持は diff ≤ (1−1)+M = 2 まで許される
-      const hand = parseHand('11z1p9s');
-      const input: Input = {
-        hand,
-        melds: [
-          { type: 'pon', tile: { type: 'z', n: 7 } },
-          { type: 'pon', tile: { type: 'z', n: 6 } },
-          { type: 'pon', tile: { type: 'z', n: 5 } }
-        ],
-        dora: [],
-        nuki: 0
-      };
-      const T = 3;
-
       const resA = computeEngine({
         id: 401,
         table: southTable,
-        input,
+        input: a4Input,
         rule: yakuhaiRule,
-        remainingDraws: T,
+        remainingDraws: a4T,
         options: OPTS_A
       });
       const resBp2 = computeEngine({
         id: 402,
         table: southTable,
-        input,
+        input: a4Input,
         rule: yakuhaiRule,
-        remainingDraws: T,
+        remainingDraws: a4T,
         options: opBp(2)
       });
       const resBp0 = computeEngine({
         id: 403,
         table: southTable,
-        input,
+        input: a4Input,
         rule: yakuhaiRule,
-        remainingDraws: T,
+        remainingDraws: a4T,
         options: opBp(0)
       });
-      assertPerTurnValid(resA, T);
-      assertPerTurnValid(resBp2, T);
-      assertPerTurnValid(resBp0, T);
+      assertPerTurnValid(resA, a4T);
+      assertPerTurnValid(resBp2, a4T);
+      assertPerTurnValid(resBp0, a4T);
       if (resA.type !== 'ok' || resBp2.type !== 'ok' || resBp0.type !== 'ok') {
         throw new Error('unexpected non-ok');
       }
@@ -406,19 +407,23 @@ describe('F3-1 計算エンジン (Issue #138)', () => {
       expect(must(resBp2.candidates[0], 'bp2 cand').ev).toBeGreaterThan(evA);
       // 退化特性: s0=1 の M=0 は構成Aと同値
       expect(must(resBp0.candidates[0], 'bp0 cand').ev).toBeCloseTo(evA, 12);
+    }, 60000);
 
+    it('F31-A4-2: B′(M=0・1・2)は差の不変条件 diff ≤ (s_ref − s) + M を満たす', () => {
       // 差の不変条件 diff ≤ (s_ref − s) + M を M=0・1・2 で検査
       for (const m of [0, 1, 2]) {
-        const raw = rawSearch(input, yakuhaiRule, T, opBp(m));
+        const raw = rawSearch(a4Input, yakuhaiRule, a4T, opBp(m));
         try {
           assertDiffInvariant(raw, m);
         } finally {
           raw.sr.free();
         }
       }
+    }, 60000);
 
+    it('F31-A4-3: B′(M=2)の policy_discard で向聴を増やす打牌が現れない', () => {
       // policy_discard で向聴を増やす打牌(戻し)が現れないことを全到達状態・有効ツモで検査 (M=2)
-      const raw = rawSearch(input, yakuhaiRule, T, opBp(2));
+      const raw = rawSearch(a4Input, yakuhaiRule, a4T, opBp(2));
       const sr = raw.sr;
       try {
         const wt = sr.tempai_wait_tiles();
@@ -431,7 +436,7 @@ describe('F3-1 計算エンジン (Issue #138)', () => {
           const sh = allHands.subarray(off, off + 34);
           const curS = shantenOf(sh, 1);
           if (curS === 0) continue;
-          for (let t = 1; t <= T; t++) {
+          for (let t = 1; t <= a4T; t++) {
             for (let k = 0; k < 34; k++) {
               if (!isSanmaIndex(k as TileCountsIndex)) continue;
               const d = policy_discard(sr, sh, t, 0, k);
@@ -516,19 +521,23 @@ describe('F3-1 計算エンジン (Issue #138)', () => {
       }
     }, 120000);
 
-    it('F31-A5d: 戻しが起きる起点で参照実装と一致し、戻しでしか到達しない手が到達集合に含まれる', () => {
-      // (1) s0=1・M=2・T=4: 起点で1枚入れ替えた2向聴の手(diff=1 ≤ 1−2+2)へ戻せる。
-      //     最短は 戻し→前進→前進→和了 の4巡
-      // (2) s0=2・M=1・T=5: 1回前進して1向聴(diff=1)の後、前進で入れた牌を捨てる戻し
-      //     (2向聴、diff=1 ≤ 2−2+1)が許される。最短は 前進→戻し→前進→前進→和了 の5巡
-      const cases: { handStr: string; m: number; T: number }[] = [
-        { handStr: '28p12377s', m: 2, T: 4 },
-        { handStr: '34467s12z', m: 1, T: 5 }
-      ];
-      for (const { handStr, m, T } of cases) {
+    // F31-A5d: 各手の参照実装との一致と到達集合の検査を別の it にする(Issue #146)
+    // (1) s0=1・M=2・T=4: 起点で1枚入れ替えた2向聴の手(diff=1 ≤ 1−2+2)へ戻せる。
+    //     最短は 戻し→前進→前進→和了 の4巡
+    // (2) s0=2・M=1・T=5: 1回前進して1向聴(diff=1)の後、前進で入れた牌を捨てる戻し
+    //     (2向聴、diff=1 ≤ 2−2+1)が許される。最短は 前進→戻し→前進→前進→和了 の5巡
+    const a5dCases: { handStr: string; m: number; T: number }[] = [
+      { handStr: '28p12377s', m: 2, T: 4 },
+      { handStr: '34467s12z', m: 1, T: 5 }
+    ];
+    for (const { handStr, m, T } of a5dCases) {
+      it(`F31-A5d-ref-${handStr}: 戻しが起きる起点(${handStr}, M=${m}, T=${T})で参照実装と一致する`, () => {
         const input = twoMeldInput(handStr);
         expectMatchesReference(input, T, opBt(m));
+      }, 600000);
 
+      it(`F31-A5d-reach-${handStr}: 戻しが起きる起点(${handStr}, M=${m}, T=${T})で戻しでしか到達しない手が到達集合に含まれる`, () => {
+        const input = twoMeldInput(handStr);
         const withBack = rawSearch(input, yakuhaiRule, T, opBt(m));
         const noBack = rawSearch(input, yakuhaiRule, T, opBp(m));
         try {
@@ -560,12 +569,13 @@ describe('F3-1 計算エンジン (Issue #138)', () => {
           withBack.sr.free();
           noBack.sr.free();
         }
-      }
-    }, 600000);
+      }, 600000);
+    }
 
-    // A-4d: 各 (手, M) を別の it にする(1テストの同期計算を短くし、vitest の RPC タイムアウトを避ける)。
+    // A-4d: 各 (手, M, T) と T6in12 を別の it にする(Issue #146、3倍の負荷で1件 30 秒以内にして vitest の RPC タイムアウトを避ける)。
     // S3 は S3-06(1副露。M=1 で約5千状態)を使う。S3-01 のような約1万6千状態の手は1テストの同期計算が長すぎる
     const a4dCases: {
+      key: string;
       label: string;
       m: number;
       Ts: number[];
@@ -575,6 +585,7 @@ describe('F3-1 計算エンジン (Issue #138)', () => {
         { m: 0, Ts: [6, 12, 18] },
         { m: 1, Ts: [6, 12, 18] }
       ].map(({ m, Ts }) => ({
+        key: 'S3-06',
         label: 'S3-06',
         m,
         Ts,
@@ -594,38 +605,55 @@ describe('F3-1 計算エンジン (Issue #138)', () => {
         }
       })),
       ...[0, 1].map(m => ({
+        key: '2F-34467s12z',
         label: '2副露 34467s12z',
         m,
         Ts: [6, 12, 18],
         make: () => ({ input: twoMeldInput('34467s12z'), rule: yakuhaiRule })
       }))
     ];
-    for (const { label, m, Ts, make } of a4dCases) {
-      it(`F31-A4d: ${label} M=${m} の到達する聴牌前の手は差の不変条件を満たし、T=6 の到達集合は T=12 の到達集合に含まれる`, () => {
-        const { input, rule } = make();
-        const counts: Record<number, number> = {};
-        const keysByT = new Map<number, Set<string>>();
-        for (const T of Ts) {
-          const raw = rawSearch(input, rule, T, opBt(m));
-          try {
-            assertDiffInvariant(raw, m);
-            const all = raw.sr.all_state_hands();
-            const keys = new Set<string>();
-            for (let off = 0; off < all.length; off += 34) {
-              const h = all.subarray(off, off + 34);
-              if (shantenOf(h, raw.meldsM) > 0) keys.add(h.join(','));
-            }
-            keysByT.set(T, keys);
-            counts[T] = raw.sr.state_count - raw.sr.tempai_count;
-            expect(keys.size).toBe(counts[T]);
-          } finally {
-            raw.sr.free();
-          }
+    const a4dKeysCache = new Map<string, Set<string>>();
+    const runA4dTurn = (
+      key: string,
+      label: string,
+      m: number,
+      T: number,
+      make: () => { input: Input; rule: Rule }
+    ): Set<string> => {
+      const cacheKey = `${key}-M${m}-T${T}`;
+      const cached = a4dKeysCache.get(cacheKey);
+      if (cached) return cached;
+      const { input, rule } = make();
+      const raw = rawSearch(input, rule, T, opBt(m));
+      try {
+        assertDiffInvariant(raw, m);
+        const all = raw.sr.all_state_hands();
+        const keys = new Set<string>();
+        for (let off = 0; off < all.length; off += 34) {
+          const h = all.subarray(off, off + 34);
+          if (shantenOf(h, raw.meldsM) > 0) keys.add(h.join(','));
         }
+        const count = raw.sr.state_count - raw.sr.tempai_count;
+        expect(keys.size).toBe(count);
         // 参考測定(合否にしない): 聴牌前の手の異なるキー数
-        console.log(`A-4d参考 ${label} M=${m}`, JSON.stringify(counts));
-        for (const k of keysByT.get(6) ?? []) {
-          expect(keysByT.get(12)?.has(k)).toBe(true);
+        console.log(`A-4d参考 ${label} M=${m} T=${T}`, count);
+        a4dKeysCache.set(cacheKey, keys);
+        return keys;
+      } finally {
+        raw.sr.free();
+      }
+    };
+    for (const { key, label, m, Ts, make } of a4dCases) {
+      for (const T of Ts) {
+        it(`F31-A4d-${key}-M${m}-T${T}: ${label} M=${m} T=${T} の到達する聴牌前の手は差の不変条件を満たす`, () => {
+          runA4dTurn(key, label, m, T, make);
+        }, 300000);
+      }
+      it(`F31-A4d-${key}-M${m}-T6in12: ${label} M=${m} の T=6 の到達集合は T=12 の到達集合に含まれる`, () => {
+        const keys6 = runA4dTurn(key, label, m, 6, make);
+        const keys12 = runA4dTurn(key, label, m, 12, make);
+        for (const k of keys6) {
+          expect(keys12.has(k)).toBe(true);
         }
       }, 300000);
     }

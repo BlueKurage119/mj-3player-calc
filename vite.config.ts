@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import fs from 'node:fs';
 import path from 'node:path';
 import react from '@vitejs/plugin-react-swc';
@@ -126,5 +127,9 @@ export default {
   worker: {
     format: 'es',
     plugins: () => [wasm()]
+  },
+  // vitest の全体設定。vitest.config.ts・vitest.preview.config.ts が mergeConfig でこれを引き継ぐ(Issue #146)
+  test: {
+    setupFiles: ['./src/test/yield-after-each.ts']
   }
 } satisfies UserConfig;

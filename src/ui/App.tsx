@@ -37,37 +37,40 @@ export function AppContent(): React.JSX.Element {
     prevScreen.current = screen;
     window.scrollTo(0, 0);
   }, [screen]);
+  // 画面ごとに Suspense を作り直す(Issue #146)。key がないと同じ Suspense が画面をまたいで再利用され、
+  // 未読込の画面へ切り替えたとき前の画面がアンマウントされずに非表示のまま残る。
+  // 戻しても再マウントされず useEffect が再実行されない。計算画面の Worker の破棄も遅れる
   if (screen === 'settings') {
     return (
-      <Suspense fallback={null}>
+      <Suspense key={screen} fallback={null}>
         <SettingsScreen />
       </Suspense>
     );
   }
   if (screen === 'scoring-table') {
     return (
-      <Suspense fallback={null}>
+      <Suspense key={screen} fallback={null}>
         <ScoringTableScreen />
       </Suspense>
     );
   }
   if (screen === 'license') {
     return (
-      <Suspense fallback={null}>
+      <Suspense key={screen} fallback={null}>
         <LicenseScreen />
       </Suspense>
     );
   }
   if (screen === 'help') {
     return (
-      <Suspense fallback={null}>
+      <Suspense key={screen} fallback={null}>
         <HelpScreen />
       </Suspense>
     );
   }
   if (screen === 'engine') {
     return (
-      <Suspense fallback={null}>
+      <Suspense key={screen} fallback={null}>
         <EngineScreen />
       </Suspense>
     );

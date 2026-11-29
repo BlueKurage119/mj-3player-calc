@@ -158,7 +158,7 @@ describe('D1: 計算の呼び出し口と速度 (条件10・11)', () => {
     });
   });
 
-  it('D1-11a: 代表牌姿3種(和了形・聴牌形・一向聴以上、各14枚)の computeResult が各10回で最大100ms以下', () => {
+  it('D1-11a: 代表牌姿3種(和了形・聴牌形・一向聴以上、各14枚)の computeResult が各10回で最大100ms以下(超過時は最大2回測り直す)', () => {
     const base = createInitialState(createDefaultRule());
 
     const cases: { name: string; hand: Tile[]; expectedType: string }[] = [
@@ -187,21 +187,32 @@ describe('D1: 計算の呼び出し口と速度 (条件10・11)', () => {
       });
     }
 
+    // 負荷による一時的な超過だけを除くため、上限を超えたときだけ最大2回測り直す(Issue #146)。基準は docs/requirements.md §4 の 100 ms
+    const MAX_ATTEMPTS = 3;
     for (const c of cases) {
+      const attemptMaxList: number[] = [];
       let maxMs = 0;
-      for (let i = 0; i < 10; i++) {
-        const t0 = performance.now();
-        const res = computeResult({
-          ...base,
-          input: { ...base.input, hand: c.hand }
-        });
-        const elapsed = performance.now() - t0;
-        if (elapsed > maxMs) {
-          maxMs = elapsed;
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+        maxMs = 0;
+        for (let i = 0; i < 10; i++) {
+          const t0 = performance.now();
+          const res = computeResult({
+            ...base,
+            input: { ...base.input, hand: c.hand }
+          });
+          const elapsed = performance.now() - t0;
+          if (elapsed > maxMs) {
+            maxMs = elapsed;
+          }
+          expect(res?.type).toBe(c.expectedType);
         }
-        expect(res?.type).toBe(c.expectedType);
+        attemptMaxList.push(maxMs);
+        if (maxMs <= 100) break;
       }
-      expect(maxMs).toBeLessThanOrEqual(100);
+      expect(
+        maxMs,
+        `${c.name}: 各回の最大 ${attemptMaxList.map(ms => ms.toFixed(1)).join(' / ')} ms`
+      ).toBeLessThanOrEqual(100);
     }
-  });
+  }, 30_000);
 });

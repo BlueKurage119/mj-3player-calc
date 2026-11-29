@@ -41,6 +41,9 @@ function DispatchProbe({
   return null;
 }
 
+// 負荷時は遅延読込に 1 秒以上かかることがある(Issue #146 で最大 1563 ms を実測)ため、waitFor の期限を明示する
+const LAZY_TIMEOUT_MS = 10_000;
+
 describe('AppContent 画面遷移時のスクロール', () => {
   const originalScrollIntoView = Element.prototype.scrollIntoView;
 
@@ -83,9 +86,12 @@ describe('AppContent 画面遷移時のスクロール', () => {
     act(() => {
       getDispatch()({ type: 'navigate', screen: 'engine' });
     });
-    await waitFor(() => {
-      expect(events).toEqual(['scrollTo']);
-    });
+    await waitFor(
+      () => {
+        expect(events).toEqual(['scrollTo']);
+      },
+      { timeout: LAZY_TIMEOUT_MS }
+    );
 
     // 3. open-help(focus engine・returnTo engine)→ 初回遅延読込後に scrollTo → scrollIntoView の順
     act(() => {
@@ -95,19 +101,25 @@ describe('AppContent 画面遷移時のスクロール', () => {
         returnTo: 'engine'
       });
     });
-    await waitFor(() => {
-      expect(view.container.querySelector('#help-engine')).not.toBeNull();
-      expect(events.slice(-2)).toEqual(['scrollTo', 'scrollIntoView']);
-    });
+    await waitFor(
+      () => {
+        expect(view.container.querySelector('#help-engine')).not.toBeNull();
+        expect(events.slice(-2)).toEqual(['scrollTo', 'scrollIntoView']);
+      },
+      { timeout: LAZY_TIMEOUT_MS }
+    );
 
     // 4. engine へ戻る → scrollTo が記録される
     const afterFirstHelp = events.length;
     act(() => {
       getDispatch()({ type: 'navigate', screen: 'engine' });
     });
-    await waitFor(() => {
-      expect(events.slice(afterFirstHelp)).toEqual(['scrollTo']);
-    });
+    await waitFor(
+      () => {
+        expect(events.slice(afterFirstHelp)).toEqual(['scrollTo']);
+      },
+      { timeout: LAZY_TIMEOUT_MS }
+    );
 
     // 5. 再び open-help → 読込済みの2回目でも scrollTo → scrollIntoView の順で後に scrollTo がない
     const beforeSecondHelp = events.length;
@@ -118,12 +130,15 @@ describe('AppContent 画面遷移時のスクロール', () => {
         returnTo: 'engine'
       });
     });
-    await waitFor(() => {
-      expect(view.container.querySelector('#help-engine')).not.toBeNull();
-      expect(events.slice(beforeSecondHelp)).toEqual([
-        'scrollTo',
-        'scrollIntoView'
-      ]);
-    });
-  });
+    await waitFor(
+      () => {
+        expect(view.container.querySelector('#help-engine')).not.toBeNull();
+        expect(events.slice(beforeSecondHelp)).toEqual([
+          'scrollTo',
+          'scrollIntoView'
+        ]);
+      },
+      { timeout: LAZY_TIMEOUT_MS }
+    );
+  }, 30_000);
 });
