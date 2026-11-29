@@ -30,6 +30,11 @@
   gap: 0.5rem;
 }
 
+/* 確率・期待値の画面から来たときのスクロール先。sticky ヘッダーの下に隠れないようにする */
+.help-screen__anchor {
+  scroll-margin-top: calc(var(--app-header-height, 0px) + 0.5rem);
+}
+
 .help-screen .disclosure .disclosure__summary {
   min-height: 3rem;
   color: var(--md-sys-color-on-surface);
