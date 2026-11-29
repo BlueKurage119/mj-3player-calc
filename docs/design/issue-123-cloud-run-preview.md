@@ -4,6 +4,7 @@
 - 基準コミット: `main` `62db1bb`（2026-11-18 時点）
 - 状態: **設計確定**（Q1〜Q3 のユーザー回答をすべて反映済み。未決事項なし）
 - 注記: 環境固有識別子は公開リポジトリ整理のためプレースホルダ表記へ置換済み（Issue #152）
+- 改訂: Issue #171 で nginx の 404 キャッシュ、robots.txt の方針、gcloud フラグのコメント、CR-T4/CR-T5 のテスト構成を改訂([issue-171-cloud-run-followups.md](issue-171-cloud-run-followups.md))
 
 ## 1. 目的と範囲
 
@@ -34,7 +35,7 @@
 | --- | --- | --- |
 | H1 | **完了範囲**: 調査・設計書だけでなく、ワークフロー・コンテナ構成・ビルド/UI 対応・オーナー向け GCP 設定手順書まで一式を製造・検収できる設計とする | §3〜§9 |
 | H2 | **トリガー・対象・後始末**: `push`（`main`、PR マージ時）で自動デプロイ ＋ `workflow_dispatch`（手動で任意ブランチ/ref を指定してトリガー）。単一 Cloud Run サービスに常に上書きデプロイする（複数プレビューの同時共存やリビジョンタグ分離は不要） | §5.1・§5.2 |
-| H3 | **公開範囲**: 認証なし（`--allow-unauthenticated`）＋ 検索避け（`X-Robots-Tag: noindex, nofollow` レスポンスヘッダ + `robots.txt` 等）。※最小権限化のため公開設定はオーナーによる初回サービス作成時に付与し、通常 CI からは設定を上書きせず保持する | §3.2・§4.3・§5.2・§9.2 |
+| H3 | **公開範囲**: 認証なし（`--allow-unauthenticated`）＋ 検索避け（`X-Robots-Tag: noindex, nofollow` レスポンスヘッダ + `robots.txt` 等）。※最小権限化のため公開設定はオーナーによる初回サービス作成時に付与し、通常 CI からは設定を上書きせず保持する。※Issue #171 で robots.txt はクロール許可(`Allow: /`)へ変更し、検索避けは `X-Robots-Tag` に一本化した | §3.2・§4.3・§5.2・§9.2 |
 | H4 | **ベースパス**: Cloud Run 用ビルドではルート `/` ベースにする（本番 GitHub Pages の `/mj-3player-calc/` は維持）。`VitePWA` の `start_url`・`scope` もベースパスに合わせる | §3.1・§3.2 |
 | H5 | **リージョン・クリーンアップ**: 東京リージョン（`asia-northeast1`）。不要イメージ・リビジョンの自動削除（Artifact Registry Cleanup Policy 等の必須化）は当面不要で手動削除とする（手順書に手動確認・削除の案内を記載） | §5.2・§9.6 |
 | H6 | **認証方式・GCP 環境・検収範囲**: GitHub Actions からの認証は Workload Identity Federation（OIDC、SA 鍵 JSON 不使用）。対象 GCP プロジェクトは `<GCP_PROJECT_ID>`（プロジェクト番号: `<GCP_PROJECT_NUMBER>`、実測確認済み）。GCP 構築および GitHub Secrets/Variables 登録は別モデルコードレビュー完了後にオーナーが実施するため、検収では実デプロイを行わずローカル検証とする | §5・§8・§9 |
@@ -134,7 +135,7 @@ declare const __IS_PREVIEW__: boolean;
 declare const __SHARE_URL__: string;
 ```
 
-※ 将来 `vitest.config.ts` が分離されても壊れないよう、参照側では `typeof __IS_PREVIEW__ !== 'undefined' && __IS_PREVIEW__` および `typeof __SHARE_URL__ !== 'undefined' ? __SHARE_URL__ : DEFAULT_SHARE_URL` のガードを置く。
+※ 将来 `vitest.config.ts` が分離されても壊れないよう、参照側では `typeof __IS_PREVIEW__ !== 'undefined' && __IS_PREVIEW__` および `typeof __SHARE_URL__ !== 'undefined' ? __SHARE_URL__ : DEFAULT_SHARE_URL` のガードを置く。Issue #171 で `vitest.config.ts`・`vitest.preview.config.ts` を追加した。どちらも vite.config.ts を `mergeConfig` して `define` を引き継ぎ、プレビュー用は `__IS_PREVIEW__` だけを `true` に上書きする。
 
 ### 3.2 `VitePWA`・`base`・`robots.txt` と Service Worker の挙動
 
@@ -231,6 +232,7 @@ export const SHARE_URL: string | null =
      const IS_PREVIEW = typeof __IS_PREVIEW__ !== 'undefined' && __IS_PREVIEW__;
      ```
      `<h1>` の直後に `{IS_PREVIEW && <span className="app-header__preview-badge">プレビュー</span>}` を配置する（本番ビルドでは `IS_PREVIEW` が `false` となり DCE で完全に消滅するため、本番初回 JS 増分 +0 B・本番 DOM 変化なし）。
+     この分岐は本番ビルドで DCE により除去されることを前提とする。プレビュー時の表示は、`AppHeader.tsx` を変えずに `vitest.preview.config.ts` で検証する(CR-T5-2、Issue #171)。
    - `main-screen.css`:
      - 全 5 画面（`MainScreen`・`SettingsScreen`・`HelpScreen`・`LicenseScreen`・`ScoringTableScreen`）が `<header className="app-header">` と `main-screen.css` を共有しているため、以下の CSS だけで全 5 画面のヘッダー上端に `0.25rem` のアクセントライン（OS テーマ追随）と文字色（アプリテーマ追随）が適用され、ヘッダー背景は通常の `surface` を維持する。本番ビルドには影響しない。
      - `.app-header__inner` は `justify-content: space-between` のため、`.app-header__preview-badge` に `margin-inline-end: auto;` を指定し、タイトルのすぐ右にバッジを寄せて右端のメニューボタンとの間に自動余白を確保する。
@@ -291,12 +293,15 @@ EXPOSE 8080
 
 ```text
 User-agent: *
-Disallow: /
+Allow: /
 ```
+
+robots.txt でブロックすると noindex ヘッダーが読まれないため、クロールは許可し、検索避けは `X-Robots-Tag` に一本化する(Issue #171)。
 
 ### 4.3 `deploy/cloud-run/nginx.conf`（新規作成）
 
 - nginx の仕様上、子 `location` で `Cache-Control` 等の `add_header` を定義すると親 `server` ブロックの `add_header` が継承されなくなるため、**すべての `location` ブロックに `add_header X-Robots-Tag "noindex, nofollow" always;` を明記する**。
+- 長期・中期の `Cache-Control`(`immutable`・`max-age=3600`)には `always` を付けない(404 に付けないため)。`X-Robots-Tag` と `no-cache` には `always` を付ける。
 - `/etc/nginx/nginx.conf` 側の `mime.types` と衝突して `[warn] duplicate extension` が出るのを防ぐため、`.webmanifest` と `.wasm` は `types {} default_type ...;` で安全に MIME タイプを指定する。
 - `/assets/` には `^~` を付け、存在しないハッシュ済み JS/WASM が `index.html`（`200 OK`）へフォールバックしないよう `=404` とする。
 
@@ -344,24 +349,25 @@ server {
         add_header Cache-Control "no-cache" always;
     }
 
+    # 長期・中期キャッシュは always を付けない(404 等のエラー応答にキャッシュを付けないため。200/304 には付く)
     location ^~ /assets/ {
         try_files $uri =404;
         add_header X-Robots-Tag "noindex, nofollow" always;
-        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header Cache-Control "public, max-age=31536000, immutable";
 
         location ~* \.wasm$ {
             types {}
             default_type application/wasm;
             try_files $uri =404;
             add_header X-Robots-Tag "noindex, nofollow" always;
-            add_header Cache-Control "public, max-age=31536000, immutable" always;
+            add_header Cache-Control "public, max-age=31536000, immutable";
         }
     }
 
     location ~* \.(?:js|css|wasm|svg|png|ico|txt|json|webmanifest)$ {
         try_files $uri =404;
         add_header X-Robots-Tag "noindex, nofollow" always;
-        add_header Cache-Control "public, max-age=3600" always;
+        add_header Cache-Control "public, max-age=3600";
     }
 
     location / {
@@ -489,6 +495,9 @@ jobs:
           RUNTIME_SA: ${{ steps.config.outputs.runtime_sa }}
           SHARE_URL: ${{ steps.config.outputs.share_url }}
         run: |
+          # --max と --max-instances は重複ではない(両方とも残す):
+          #   --max           サービス単位の最大インスタンス数。トラフィックを受ける全リビジョンで分け合い、新リビジョンなしで変更できる
+          #   --max-instances リビジョン単位の最大インスタンス数。各リビジョンに固定され、変更すると新リビジョンになる
           gcloud run deploy "${SERVICE}" \
             --project "${GCP_PROJECT_ID}" \
             --region "${GCP_REGION}" \
@@ -537,7 +546,7 @@ jobs:
 | `src/ui/theme/apply-theme.ts`（`applyOsTheme` による `<html data-os-theme>` 常時追随） | 約 +40〜+80 B | 約 +40〜+80 B | `applyOsTheme`・`resolveThemeTarget` の追加により本番・プレビュー双方の初回 JS に含まれる |
 | `src/ui/share/share-config.ts`（`__SHARE_URL__` 置換） | +0 B（見込み） | 約 +0〜+25 B | `define` によるビルド時文字列置換（本番は同一文字列、プレビューは URL 長差のみ。遅延チャンク側） |
 | `src/ui/theme/tokens.css`・`src/ui/screen/main-screen.css` | +0 B | +0 B | CSS ファイル側の増分のみ（初回 JS に含まれない） |
-| `src/ui/screen/AppHeader.tsx`（`IS_PREVIEW` による「プレビュー」ピルバッジ） | +0 B（見込み） | 約 +80〜+150 B | `__IS_PREVIEW__` が `false` の本番ビルドでは Rollup の DCE により JSX 分岐が除去される（`base: '/'` によるパス短縮がチャンクサイズに影響する場合がある） |
+| `src/ui/screen/AppHeader.tsx`（`IS_PREVIEW` による「プレビュー」ピルバッジ） | +0 B（見込み） | 約 +80〜+150 B | `__IS_PREVIEW__` が `false` の本番ビルドでは Rollup の DCE により JSX 分岐が除去される（`base: '/'` によるパス短縮がチャンクサイズに影響する場合がある）。Issue #171 時点でも、本番ビルドの `dist/assets/*.js`(全 JS)にバッジの文字列が 0 件であることを、CR-AC3 で検査し続ける |
 | **合計増分** | **+40 B 〜 +80 B** | **+120 B 〜 +255 B** | — |
 
 ### 6.3 目標値
@@ -568,10 +577,13 @@ jobs:
 | `src/ui/share/share-config.ts` | 変更 | `SHARE_URL` を `__SHARE_URL__` 経由で注入（未定義時は本番 URL フォールバック） |
 | `src/ui/screen/AppHeader.tsx` | 変更 | `__IS_PREVIEW__` 時にタイトル横へ「プレビュー」ピルバッジを描画 |
 | `src/ui/screen/AppHeader.test.tsx` | 変更 | 非プレビュー既定時のテストおよびバッジ有無の確認テスト |
+| `src/ui/screen/AppHeader.preview.test.tsx` | 新規(Issue #171) | プレビュー時のバッジのテスト CR-T5-2 |
+| `vitest.config.ts` | 新規(Issue #171) | 既定の実行からプレビュー専用テストを除外 |
+| `vitest.preview.config.ts` | 新規(Issue #171) | `__IS_PREVIEW__` を `true` にして CR-T5-2 を実行 |
 | `src/ui/screen/main-screen.css` | 変更 | `:root[data-app-env="preview"] .app-header`（上部 `0.25rem` ライン・文字色）および `.app-header__preview-badge` スタイルを MD3 トークンのみで追加 |
 | `deploy/cloud-run/Dockerfile` | 新規 | `nginx/nginx-unprivileged:stable-alpine` ベースの配信用コンテナ定義 |
 | `deploy/cloud-run/nginx.conf` | 新規 | ポート 8080、`X-Robots-Tag`、MIME、キャッシュ制御、SPA フォールバック設定 |
-| `deploy/cloud-run/robots.txt` | 新規 | `User-agent: *` / `Disallow: /` |
+| `deploy/cloud-run/robots.txt` | 新規 | `User-agent: *` / `Allow: /` |
 | `.dockerignore` | 新規 | `dist/` と `deploy/cloud-run/` のみコンテキストへ含める |
 | `.github/workflows/preview-cloud-run.yml` | 新規 | Cloud Run プレビュー自動・手動デプロイワークフロー |
 | `docs/development.md` | 変更 | デプロイ節へ Cloud Run プレビューの概要と本設計書 §9 へのリンクを追記 |
@@ -588,8 +600,9 @@ jobs:
 | `CR-T1` | `scripts/build-config.test.ts` | 未指定・`VITE_APP_ENV=production` のとき `isPreview: false`, `base: '/mj-3player-calc/'`, `shareUrl: 'https://bluekurage119.github.io/mj-3player-calc/'`, `statusBarColorRole: 'surface'` を返す |
 | `CR-T2` | `scripts/build-config.test.ts` | `VITE_APP_ENV=preview` かつ `VITE_SHARE_URL='https://mj-3player-calc-<GCP_PROJECT_NUMBER>.asia-northeast1.run.app/'` のとき `isPreview: true`, `base: '/'`, 指定した `shareUrl`, `statusBarColorRole: 'quaternary'` を返す |
 | `CR-T3` | `scripts/build-config.test.ts` | 未知の `VITE_APP_ENV`・`https://` で始まらない `VITE_SHARE_URL` を渡したときに例外を投げる |
-| `CR-T4` | `scripts/theme-colors.test.ts` | `readStatusBarColors(tokensCss, 'quaternary-container')` および `'tertiary-container'` が `tokens.css` のライト/ダーク双方の値と一致し、存在しないロール名で例外（`readTokenValues` の `requiredRoles` 検査に由来）を投げる |
+| `CR-T4` | `scripts/theme-colors.test.ts` | `readStatusBarColors(tokensCss, 'quaternary-container')` および `'tertiary-container'` が `tokens.css` のライト/ダーク双方の値と一致し、存在しないロール名で例外（`readTokenValues` の `requiredRoles` 検査に由来）を投げる(例外の文言が `必須トークン --md-sys-color-<ロール> が見つかりません` に一致することで、発生元を識別する。Issue #171) |
 | `CR-T5` | `src/ui/screen/AppHeader.test.tsx` | 通常のテスト環境（非プレビュー）で `AppHeader` をレンダリングしたとき、`.app-header__preview-badge`（「プレビュー」）が含まれない |
+| `CR-T5-2` | `src/ui/screen/AppHeader.preview.test.tsx`(`vitest.preview.config.ts` で実行) | `__IS_PREVIEW__` を `true` に置き換えた設定で `AppHeader` をレンダリングしたとき、`<span class="app-header__preview-badge">プレビュー</span>` が含まれる |
 | `CR-T6` | `src/ui/theme/apply-theme.test.ts` | OS の `prefers-color-scheme` がアプリ設定（`'light'` / `'dark'` 固定を含む）と異なっていても `<html data-os-theme>` が常に OS 設定に追随する |
 
 ## 8. 受け入れ条件チェックリスト（検収担当向け）
@@ -603,7 +616,7 @@ jobs:
   - `git status --porcelain` が空（未コミット変更なし）であること。
   - `git diff origin/main...HEAD | grep -nE '/(Users|home)/'` でホームディレクトリ名が変更ファイルに含まれないこと。
 - **CR-AC2（静的検査・単体テスト・テーマ生成一致）**:
-  - `npm run lint`・`npm run typecheck`・`npm run format:check`・`npm test`・`npm run check:theme`・`npm run check:icons` がすべて終了コード 0 で成功すること（`CR-T1`〜`CR-T6`、`C1-K01`〜`C1-K05`、`D5-C17`、`H2-AC14`、`F1-2-12` がすべてパス）。
+  - `npm run lint`・`npm run typecheck`・`npm run format:check`・`npm test`・`npm run check:theme`・`npm run check:icons` がすべて終了コード 0 で成功すること（`CR-T1`〜`CR-T6`(`CR-T5-2` を含む)、`C1-K01`〜`C1-K05`、`D5-C17`、`H2-AC14`、`F1-2-12` がすべてパス）。`npm test` は既定の設定とプレビュー用の設定(`vitest.preview.config.ts`)を順に実行する。
   - `src/ui/theme/tokens.css` のライト/ダーク両ブロックに `--md-sys-color-quaternary`・`on-quaternary`・`quaternary-container`・`on-quaternary-container` の 4 ロールが存在し、§3.4 の実測値と一致すること。
 
 ### 8.2 本番ビルド（デフォルト）の回帰確認と初回 JS 計測
@@ -637,6 +650,7 @@ jobs:
   - `dist/registerSW.js` が `register('/sw.js', { scope: '/' })` を含むこと。
   - `dist/sw.js` について、`grep -E 'denylist:\[[^]]*robots' dist/sw.js` が一致し（Workbox 生成コード上で `/robots.txt` 除外設定が出力されていること）、かつ `grep -c 'decomposer_bg-.*\.wasm' dist/sw.js` が `1` 以上であること（WASM と牌 SVG 等が precache されていること）。
   - `grep -rl "mj-3player-calc-<GCP_PROJECT_NUMBER>.asia-northeast1.run.app" dist/assets/*.js` で共有モジュールチャンクにプレビュー URL が埋め込まれていること。
+  - `grep -l "app-header__preview-badge" dist/assets/*.js | wc -l` が 1 以上であること（CR-AC3 の対）。
   - プレビュービルドの初回 JS サイズ（`gzip -9`）も参考値として計測し PR 本文に記録すること。
 
 ### 8.4 ローカル Docker コンテナでの起動・HTTP 応答・UI 確認
@@ -651,11 +665,11 @@ jobs:
 - **CR-AC7（HTTP レスポンスヘッダ・MIME・検索避け・404 検査）**:
   - `curl` で以下を確認し、全条件を満たすこと:
     1. `curl -sI http://localhost:18080/` → `200 OK`、`Content-Type` に `text/html`、`X-Robots-Tag: noindex, nofollow`、`Cache-Control: no-cache`。
-    2. `curl -sI http://localhost:18080/robots.txt` と `curl -s http://localhost:18080/robots.txt` → `200 OK`、`X-Robots-Tag: noindex, nofollow`、本文が `User-agent: *` と `Disallow: /`。
+    2. `curl -sI http://localhost:18080/robots.txt` と `curl -s http://localhost:18080/robots.txt` → `200 OK`、`X-Robots-Tag: noindex, nofollow`、本文が `User-agent: *` と `Allow: /`（`Disallow` を含まない）。
     3. `curl -sI http://localhost:18080/manifest.webmanifest` → `200 OK`、`Content-Type: application/manifest+json`、`X-Robots-Tag: noindex, nofollow`、`Cache-Control: no-cache`。
     4. `curl -sI http://localhost:18080/sw.js` → `200 OK`、`X-Robots-Tag: noindex, nofollow`、`Cache-Control: no-cache`。
     5. `dist/assets/decomposer_bg-*.wasm` の実ファイル名に対して `curl -sI "http://localhost:18080/assets/<実ファイル名>"` → `200 OK`、`Content-Type: application/wasm`、`X-Robots-Tag: noindex, nofollow`、`Cache-Control` に `immutable`。
-    6. `curl -sI http://localhost:18080/assets/non-existent.wasm` および `curl -sI http://localhost:18080/assets/non-existent.js` → どちらも `404 Not Found` かつ `X-Robots-Tag: noindex, nofollow`。
+    6. `curl -sI http://localhost:18080/assets/non-existent.wasm` および `curl -sI http://localhost:18080/assets/non-existent.js` → どちらも `404 Not Found` かつ `X-Robots-Tag: noindex, nofollow`、`Cache-Control` ヘッダーがないこと。`curl -sI http://localhost:18080/non-existent.js` も対象に加える（同じ期待）。
     7. `curl -sI http://localhost:18080/non-existent-route` → `200 OK`（`index.html`）かつ `X-Robots-Tag: noindex, nofollow`。
 - **CR-AC8（ブラウザ 375px 表示・動作・識別色・バッジ・SW 確認）**:
   - ブラウザで `http://localhost:18080/` を幅 375px で開き、以下を確認する:
@@ -680,7 +694,7 @@ jobs:
     - `google-github-actions/auth@v3`（`token_format` 不要の通常 OIDC 認証）および `google-github-actions/setup-gcloud@v3` を使用していること。
     - `gcloud auth configure-docker`、`docker build -f deploy/cloud-run/Dockerfile`、`docker push`、`gcloud run deploy` を使用していること。
     - `GCP_PROJECT_ID: <GCP_PROJECT_ID>`、`GCP_PROJECT_NUMBER: '<GCP_PROJECT_NUMBER>'`、`GCP_REGION: asia-northeast1`、`CLOUDRUN_SERVICE_DEFAULT: mj-3player-calc`、`GAR_REPOSITORY_DEFAULT: <GAR_REPOSITORY>`、`CLOUDRUN_RUNTIME_SA_DEFAULT: <RUNTIME_SA_NAME>@<GCP_PROJECT_ID>.iam.gserviceaccount.com` が設定されていること。
-    - `gcloud run deploy` に `--min 0`、`--max 1`、`--max-instances 1`、`--concurrency 80`、`--cpu 1`、`--memory 256Mi`、`--timeout 60s`、`--cpu-throttling`、`--quiet` が含まれ、かつ `--allow-unauthenticated` を含まないこと（`grep -n "allow-unauthenticated" .github/workflows/preview-cloud-run.yml` が空であること）。
+    - `gcloud run deploy` に `--min 0`、`--max 1`、`--max-instances 1`、`--concurrency 80`、`--cpu 1`、`--memory 256Mi`、`--timeout 60s`、`--cpu-throttling`、`--quiet` が含まれ、かつ `--allow-unauthenticated` を含まないこと（`grep -n "allow-unauthenticated" .github/workflows/preview-cloud-run.yml` が空であること）。`--max` と `--max-instances` の意味の違いを書いたコメントが、`gcloud run deploy` の直前にあること。
     - 設計書（§9）含め `roles/run.admin` を付与する記述になっていないこと（※ GitHub Actions 上での実実行は未実施・実挙動未確認）。
 - **CR-AC10（`docs/development.md` と未確認事項の記載）**:
   - `docs/development.md` に Cloud Run プレビューの概要と本設計書 §9 への相対リンクが追記されており、リンク先が実在すること。
@@ -748,6 +762,7 @@ export DEPLOYER_SA_EMAIL="${DEPLOYER_SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.
 # 2. 初回 Cloud Run サービスをオーナーが先行作成（1 回限り）
 # ここで --allow-unauthenticated とリソース上限を設定しておくことで、
 # 以降の CI からは --allow-unauthenticated なし（roles/run.developer のみ）で公開状態を維持したまま更新できる。
+# --max はサービス単位、--max-instances はリビジョン単位の上限（重複ではない）。
 gcloud run deploy "${SERVICE_NAME}" \
   --project="${PROJECT_ID}" \
   --region="${REGION}" \
@@ -830,7 +845,8 @@ GitHub リポジトリの `Settings` → `Secrets and variables` → `Actions` �
 2. ジョブ完了後、ログに出力された `Cloud Run URL` と `埋め込み済み SHARE_URL`（`https://mj-3player-calc-<GCP_PROJECT_NUMBER>.asia-northeast1.run.app/`）が一致していることを確認する。
    - もし `deploy` 出力 URL が異なる形式になった場合は、その URL を Variable `CLOUDRUN_SHARE_URL` に登録して再度 `Run workflow` を実行する。
 3. 公開 URL にブラウザおよび `curl -sI` でアクセスし、以下を確認する:
-   - `curl -sI https://mj-3player-calc-<GCP_PROJECT_NUMBER>.asia-northeast1.run.app/` と `robots.txt` で `X-Robots-Tag: noindex, nofollow` が返り、`robots.txt` に `Disallow: /` があること。
+   - `curl -sI https://mj-3player-calc-<GCP_PROJECT_NUMBER>.asia-northeast1.run.app/` と `robots.txt` で `X-Robots-Tag: noindex, nofollow` が返り、`robots.txt` が `Allow: /` であること。
+   - 任意確認: `/assets/non-existent.js` が 404 で、`Cache-Control` がないこと(Issue #171)。
    - ブラウザで山吹色のヘッダー識別色・`プレビュー` ピルバッジ・ステータスバー色が表示され、牌入力から点数・向聴数の計算まで動作すること。
    - 和了結果の共有機能で、フッター URL と QR コードがプレビュー URL になっていること。
    - 任意の作業ブランチを指定して `workflow_dispatch` を実行し、同じ Cloud Run サービスが上書き更新されること。
@@ -864,5 +880,5 @@ gcloud run revisions list --service="${SERVICE_NAME}" --region="${REGION}"
 ## 10. 後続 Issue への引き継ぎ事項
 
 - **初回実デプロイ結果の反映**: オーナーによる §9 の設定・初回動作確認後、実デプロイ時の挙動や組織ポリシー等に応じた調整が必要になった場合は別 Issue で対応する。
-- **`vitest.config.ts` 分離時の注意**: 現在 `vite.config.ts` を Vitest も共有しているため、`__APP_VERSION__`・`__IS_PREVIEW__`・`__SHARE_URL__` の `define` がテストでも有効になっている。将来 `vitest.config.ts` を分離する場合は、これら `define`（または `typeof` フォールバック維持）を引き継ぐこと。
+- **`vitest.config.ts` 分離時の注意**: 現在 `vite.config.ts` を Vitest も共有しているため、`__APP_VERSION__`・`__IS_PREVIEW__`・`__SHARE_URL__` の `define` がテストでも有効になっている。将来 `vitest.config.ts` を分離する場合は、これら `define`（または `typeof` フォールバック維持）を引き継ぐこと。Issue #171 で分離済み。§3.1 の「グローバル定数の注入と型宣言」の注記のとおり、`define` を引き継いでいる。
 - **プレビュー機能の拡張余地**: Artifact Registry の古いイメージ自動削除（Cleanup Policy）や PR ごとのリビジョンタグ分離が必要になった場合は別 Issue で拡張する。
