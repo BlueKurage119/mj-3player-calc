@@ -132,7 +132,7 @@ describe('ステータスバー色のロール指定 (CR-T4)', () => {
       dark: '#1e4d52'
     });
     expect(() => readStatusBarColors(tokensCss, 'no-such-role')).toThrow(
-      /--md-sys-color-no-such-role/
+      /必須トークン --md-sys-color-no-such-role が見つかりません/
     );
   });
 });

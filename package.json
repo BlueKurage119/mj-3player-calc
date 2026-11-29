@@ -23,7 +23,7 @@
     "lint": "biome lint",
     "format": "biome format --write",
     "format:check": "biome format",
-    "test": "vitest run",
+    "test": "vitest run && vitest run --config vitest.preview.config.ts",
     "test:engine-mc": "ENGINE_MC=1 vitest run src/engine/monte-carlo.test.ts"
   },
   "dependencies": {
