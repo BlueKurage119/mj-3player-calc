@@ -103,6 +103,9 @@ jobs:
           RUNTIME_SA: ${{ steps.config.outputs.runtime_sa }}
           SHARE_URL: ${{ steps.config.outputs.share_url }}
         run: |
+          # --max と --max-instances は重複ではない(両方とも残す):
+          #   --max           サービス単位の最大インスタンス数。トラフィックを受ける全リビジョンで分け合い、新リビジョンなしで変更できる
+          #   --max-instances リビジョン単位の最大インスタンス数。各リビジョンに固定され、変更すると新リビジョンになる
           gcloud run deploy "${SERVICE}" \
             --project "${GCP_PROJECT_ID}" \
             --region "${GCP_REGION}" \
