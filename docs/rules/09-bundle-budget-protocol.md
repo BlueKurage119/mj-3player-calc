@@ -40,9 +40,12 @@ products: [Claude, Codex, Antigravity]
 
 #### 現在の基準値
 
-初回 JS **131,293 B**(gzip -9。v2.0.0〔Issue #152〕製造後の確定値)。
+初回 JS **131,391 B**(gzip -9。Issue #190〔PR #193〕マージ後の main 5ed4937 の確定値)。
 
-- 確定の根拠: ブランチ `chore/issue-152-v2-release` の `1d431ce` を 2026-11-24 に `npm run build` でビルドし、`dist/index.html` の `<script type="module" src>` が指す `assets/index-CdyEr68T.js`(`modulepreload` はなし)を `gzip -9 -c <file> | wc -c` で測った。2 回の実測は同値(131,293 B)。遅延チャンク(`HelpScreen-Y4tca8WQ.js`・`EngineScreen-BgtUVAYQ.js` 等)は初回 JS に含まれないため、この値に含めない。
+- 確定の根拠: main `5ed4937`(PR #193 のマージコミット)を 2026-12-01 に `npm run build` で 3 回ビルドし、`dist/index.html` の `<script type="module" src>` が指す `assets/index-CQpQP7za.js`(`modulepreload` はなし)を `gzip -9 -c <file> | wc -c` で測った。3 回のビルドとも同値(131,391 B。生のサイズは 487,977 B)。
+- 測定のぶれ: 同じコミットでも、測った環境(worktree)によって数 B ずれることがある。例: `5d37986` は 131,367 B(2026-11-30、#146 統括)と 131,371 B(#167 検収の main 列)、`5ed4937` と同じツリーの `4ceff39` は 131,386 B(#190 検収)と 131,391 B(本測定)。#167 検収では、生のサイズが同じで遅延チャンクのファイル名のハッシュだけが違う例を確認しており、その差を gzip の圧縮率の揺らぎと判断している。比較は、同じ環境で基準側を測り直した値どうしで行うのが望ましい。
+- 2026-12-01 までの基準値は 131,367 B(Issue #146〔PR #186〕マージ後の main `5d37986`。2026-11-30 に `npm run build` でビルドし、`assets/index-D_YR2vvr.js` を 2 回測って同値)。
+- 2026-11-30 までの基準値は 131,293 B(v2.0.0〔Issue #152〕製造後の確定値)。その確定の根拠: ブランチ `chore/issue-152-v2-release` の `1d431ce` を 2026-11-24 に `npm run build` でビルドし、`dist/index.html` の `<script type="module" src>` が指す `assets/index-CdyEr68T.js`(`modulepreload` はなし)を `gzip -9 -c <file> | wc -c` で測った。2 回の実測は同値(131,293 B)。遅延チャンク(`HelpScreen-Y4tca8WQ.js`・`EngineScreen-BgtUVAYQ.js` 等)は初回 JS に含まれないため、この値に含めない。
 - 2026-11-16 までの基準値は 128,883 B(v1.0.0 / G3)、2026-11-14 までの基準値は 125,908 B(E4 完了後)。経過は下の表のとおり。
 
 | 時点 | 初回 JS | 備考 |
@@ -60,3 +63,11 @@ products: [Claude, Codex, Antigravity]
 | G3 PR(v1.0.0) | 128,883 B | 基準 128,879 B との差 +4 B。目標 128,879 B との差 +4 B(遅延チャンクのハッシュ変化等による微増、版番号本体は遅延チャンク側) |
 | Issue #152 設計時(develop/v2.0 9daba3f) | 131,291 B | v1.0.0 以降（v1.1.0・F3・#142・#158・#159・#166 等）の累積 |
 | Issue #152 PR(v2.0.0) | 131,293 B | 基準 131,291 B との差 +2 B（版番号・ヘルプ・巡目表記は遅延チャンク側） |
+| Issue #146 設計時(main d0de370) | 131,366 B | v2.0.0 以降(#161・#171・#173/#172・#183 等)の累積 +73 B。内訳は未調査 |
+| Issue #146 PR #186 マージ後(main 5d37986) | 131,367 B | 確定値。基準 131,366 B との差 +1 B(`App.tsx` の Suspense への `key` 付与)。目標 131,367 B と一致 |
+| Issue #167 PR #191(マージ前のブランチ f01752a) | 131,369 B | PR #191 本文(検収)の値。同じ環境で測った main `5d37986` は 131,371 B で、差 −2 B(遅延チャンクのファイル名のハッシュの差による揺らぎ) |
+| Issue #167 PR #191 マージ後(main c5cab8b) | 未測定 | — |
+| Issue #162 PR #192(マージ前のブランチ) | 131,364 B | PR #192 本文(検収)の値。同じ PR の基準値(main `c5cab8b`)は 131,370 B で、差 −6 B |
+| Issue #162 PR #192 マージ後(main d8ba36a) | 131,364 B | PR #193 本文(#190 検収)で、BASE `d8ba36a` を再ビルドして測った値 |
+| Issue #190 PR #193(マージ前のブランチ 4ceff39) | 131,386 B | PR #193 本文(検収)の値。基準 131,364 B との差 +22 B。目標 131,464 B 以内 |
+| Issue #190 PR #193 マージ後(main 5ed4937) | 131,391 B | 確定値(2026-12-01、3 回のビルドとも同値)。`4ceff39` とツリーは同一で、#190 検収の値との差 +5 B は環境による揺らぎ |
