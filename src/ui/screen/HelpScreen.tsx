@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type React from 'react';
 import type { Rule } from '../../core/rule';
 import {
@@ -43,6 +43,24 @@ export function HelpView({
   onOpenLicense,
   focus = null
 }: HelpViewProps): React.JSX.Element {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
+
+  // ヘッダーの高さを実測し、アンカーの scroll-margin-top が参照する変数に書く。
+  // スクロール(useEffect)より先に値が入るよう、layout effect で DOM に直接書く
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const header = headerRef.current;
+    if (!root || !header) return;
+    const update = () =>
+      root.style.setProperty('--app-header-height', `${header.offsetHeight}px`);
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     if (focus === 'engine') {
       document.getElementById('help-engine')?.scrollIntoView?.({
@@ -69,9 +87,10 @@ export function HelpView({
   const scrolled = useScrolled();
 
   return (
-    <div className="help-screen">
+    <div className="help-screen" ref={rootRef}>
       <header
         className="app-header"
+        ref={headerRef}
         data-scrolled={scrolled ? 'true' : 'false'}
       >
         <div className="app-header__inner app-header__inner--start">
