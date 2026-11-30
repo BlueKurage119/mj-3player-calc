@@ -224,6 +224,7 @@ export interface EngineOptions {
 - 起点の手(14枚なら各打牌候補の13枚、13枚ならその手)ごとに、§3.3〜3.6 の後退DPで方針を決め、`tenpai`(T回以内に聴牌する確率)・`win`・`ev` を出す
 - 起点が聴牌(s=0)のとき `tenpai = 1`(T=0 を含む)。起点が1向聴以上で T=0 なら tenpai=win=ev=0。T=0 の扱いは確定(Q8)
 - 巡目別の表: 決めた方針のもとで状態分布を前進計算し、i=1..T(`TurnStat.draw = i`、1始まり)について「i回目のツモまでに聴牌した確率」「i回目までに和了した確率」「i回目までの和了による期待値」の累積を出す(i=T の行が全体の値と一致する)
+  - 注(#167 で置き換え。`docs/design/issue-167-per-remaining-ev.md` を参照)
 
 ## 4. 役の有無の判定(確定11・12)
 
@@ -317,6 +318,7 @@ export function evaluateTempaiForm(form: TileCounts, ctx: EvalContext): Evaluate
 
 - `search(h0: &[u8;34] /*入力の手(§3.2)*/, hands: &[u8] /*打牌候補の列。13枚入力は1件*/, melds_m: usize, u0: &[u8;34], tile_limits: &[u8;35] /*三麻: make_tile_limits(true)*/, nuki_mode: bool, max_draws: u32, tegawari: bool, backtrack: bool, diff_slack: u8, s_ref: i8) -> SearchResult`: 引数の `s0` は廃止し `s_ref` に一本化する。維持・戻しの打牌に `diff(H′) ≤ (s_ref − s′) + diff_slack` を課す(右辺は負になり得るので i16 等の符号付きで計算。旧実装の `max_diff = (s0 as u8).saturating_add(diff_margin)` は置き換える)。BFS は深さ max_draws で打ち切る。全候補から到達する状態を1つの探索表にまとめ、聴牌前の手(向聴≥1)と聴牌形(向聴0)とその待ちを列挙。状態の表のキーは手牌だけ。`m` は 4 − 副露数
 - `solve(handle, values: &[f64] /* (聴牌形, 待ち, e, r) ごとの V */) -> Vec<f64>`(全候補を1回で解く)と `solve_for_candidates(handle, values, candidate_indices: &[u32]) -> Vec<f64>`(赤の起点 (k0,a0) が同じ候補の組ごとに呼ぶ): 後退DP(§3.3・3.4)と前進計算(§3.7)。返り値は候補ごとの [tenpai, win, ev, perTurn×3T] の平坦な配列。複数回呼ぶと `policy_discard` が参照する方針表は最後の呼び出しの結果で上書きされる(モンテカルロは対象の組を解いた直後に照会する)
+  - 注(#167 で置き換え。`docs/design/issue-167-per-remaining-ev.md` を参照)
 - 打牌候補の生成は `fn discard_candidates(hand, h0, s, s_ref, opts) -> u64`(bitset。WASM 非公開)の1関数に閉じ込め、§3.3 の分類と §3.6・§3.6a の条件で絞る
 - `policy_discard(search_handle, hand: &[u8], t: u32, e: u8, draw: u8) -> i8`: `solve` 後に、方針が選ぶ打牌の牌 index(聴牌状態・該当なしは −1)を返す。モンテカルロ(A-5c)が1手ごとに呼ぶ
 - 探索の状態は Rust 側に保持し、`search` の戻り値のハンドルで `solve` が参照する(状態を2度渡さない)
@@ -372,6 +374,7 @@ export function evaluateTempaiForm(form: TileCounts, ctx: EvalContext): Evaluate
 - [ ] A-5b 無効・範囲外: `tegawari:false, backtrack:true`(確定 Q13)、`diffSlack` が −1・3・1.5 で `error`・`invalid-options`。`remainingDraws` が −1・56・1.5 で `error`・`invalid-remaining-draws`
 - [ ] A-5c モンテカルロ突き合わせ(`npm run test:engine-mc`。`npm test` には含めない): (第8版で再実行)構成 A・B′(M=既定値)・B′+戻し(M=既定値)のそれぞれで、S1〜S3 の各向聴から2手ずつ(計6手)、T=18、同じモデル(§3.2・`policy_discard` の方針)を n=200,000 回模擬。`tenpai`・`win` は |差| ≤ 4σ(σ = √(p(1−p)/n) ≤ √(0.25/200,000) ≈ 0.00112、4σ ≤ 0.0045)。`ev` は標本標準偏差 s から |差| ≤ 4 s/√n。4σ は3構成×6手×3量=54検定での誤検出率を約 0.4% 以下にする幅(正規近似で両側 6.3e-5×54)。あわせて DP の ev が A ≤ B′(M) ≤ B′+戻し(M)(同じ M のもと。§3.6a)を検査する。乱数の種は固定。所要時間(推定): 1歩 約 3〜5 µs(乱数・`policy_discard` の往復 約 2.6 µs)× 18歩 × 200,000回 × 18本 ≈ 3〜5 分。実測値を PR に記録する
 - [ ] A-6 巡目別の表: T≥1 の全テストで `perTurn[T−1]` が全体の値と一致し、各列が単調非減少。`perTurn[i].draw = i+1`
+  - 注(#167 で置き換え。`docs/design/issue-167-per-remaining-ev.md` を参照)
 - [ ] A-7 赤・裏ドラ: (a) 赤の確率 Hyp の和が1、(b) 五を1枚引く必要がある聴牌形で赤の確率 R/N を手計算で検証(§3.2 の近似により、途中のツモ切りで R・N は減らない前提)、(c) 裏ドラ分布の和が1、表示牌1枚のとき P(j) を手計算で検証、(d) 門前でない手は j=0 のみ
 - [ ] A-7e 赤の分布の総和(回帰): 14枚入力に五p を3枚(他に見えている五p なし、N=1)持ち、初打で五p を1枚捨てる候補を含む固定牌姿で、到達可能なすべての和了形の赤の分布の総和が1(空の分布が無い)。確定 Q20 案a の式で検査する
 - [ ] A-7f 初打で捨てた既知牌と裏ドラ(手計算): 入力時に4枚見えている牌 x(手に1枚以上)を初打で1枚捨てる候補で、裏表示牌に x が選ばれる確率が 確定 Q21 の式どおり0であることを手計算で検査する

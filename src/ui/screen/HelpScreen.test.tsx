@@ -123,10 +123,27 @@ describe('Issue #139 U-11: ヘルプの「確率・期待値」の節', () => {
     const html = renderHelpHtml();
     const section = sectionOf(html);
     expect(section).not.toContain('i巡目');
-    expect(section).toContain('18巡分のツモを見込んだ期待値最大の方針');
     expect(section).toContain('4向聴以上の手牌は計算対象外です');
     expect(section).toContain('本場(積み棒)と供託も計算に含めません');
     expect(section).toContain('一人麻雀で、ツモ和了だけを数えます');
+  });
+
+  it('167-H1: 「確率・期待値」節に残り回数ごとの方針の説明があり、旧文面がない', () => {
+    const html = renderHelpHtml();
+    const section = sectionOf(html);
+    // 理由: 設計書 §6.4・H-1 の定めにより、HTML 全体ではなく確定文面の主要語句が含まれ、削除した旧文面が含まれないことを部分一致で検証する
+    expect(section).toContain(
+      'その巡目から18巡目までの残りのツモで、期待値が最大になる打ち方をしたときの近似値です'
+    );
+    expect(section).toContain(
+      '打ち方は巡目ごとに、残りのツモ回数で期待値が最大になるように選び直します'
+    );
+    expect(section).toContain(
+      '各候補の期待値は、巡目が早い(残りのツモが多い)ほど高いか同じです'
+    );
+    expect(section).not.toContain('18巡分のツモを見込んだ');
+    expect(section).not.toContain('累積値');
+    expect(section).not.toContain('方針は期待値が最大になる打ち方です');
   });
 
   it('V2-H2: 「点数計算表」節に本場(積み棒)・供託・点差表示の記述が含まれる', () => {
