@@ -18,7 +18,8 @@ const cand = (win: number): CandidateStat => ({
   tenpai: 0.5,
   win,
   ev: 1000,
-  perTurn: []
+  perTurn: [],
+  acceptance: []
 });
 
 /** 手で resolve できるフェイク client。dispose は実物と同じく未完了の要求を cancelled で解決する */

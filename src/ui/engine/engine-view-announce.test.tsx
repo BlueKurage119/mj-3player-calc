@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { DEFAULT_RULE } from '../../core/rule';
 import type { CandidateStat, TurnStat } from '../../engine/types';
 import { EngineView, type EngineViewProps } from './EngineView';
 import { CHART_TURNS } from './chart-series';
@@ -45,7 +46,8 @@ const sampleCand: CandidateStat = {
       win: 0.25,
       ev: 1000
     })
-  )
+  ),
+  acceptance: []
 };
 
 const baseView = (run: EngineViewProps['run']): EngineViewProps => ({
@@ -53,7 +55,7 @@ const baseView = (run: EngineViewProps['run']): EngineViewProps => ({
   onOpenHelp: noop,
   hand: [{ type: 'z', n: 1 }],
   melds: [],
-  premise: { table: TABLE, dora: [], nuki: 0, nukiEnabled: true },
+  premise: { table: TABLE, dora: [], nuki: 0, rule: DEFAULT_RULE },
   available: true,
   methodChoice: true,
   detailed: false,

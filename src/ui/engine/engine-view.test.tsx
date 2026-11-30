@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_RULE } from '../../core/rule';
 import type { CandidateStat, TurnStat } from '../../engine/types';
 import { EngineView, type EngineViewProps } from './EngineView';
 import { CANDIDATE_LINE_STYLES, CHART_TURNS } from './chart-series';
@@ -30,7 +31,8 @@ const cand = (
     tenpai: last.tenpai,
     win: last.win,
     ev: last.ev,
-    perTurn: pt
+    perTurn: pt,
+    acceptance: []
   };
 };
 
@@ -39,7 +41,7 @@ const view = (over: Partial<EngineViewProps> = {}): EngineViewProps => ({
   onOpenHelp: noop,
   hand: [{ type: 'z', n: 1 }],
   melds: [],
-  premise: { table: TABLE, dora: [], nuki: 0, nukiEnabled: true },
+  premise: { table: TABLE, dora: [], nuki: 0, rule: DEFAULT_RULE },
   available: true,
   methodChoice: true,
   detailed: false,
@@ -351,7 +353,7 @@ describe(' UI監修: ボタン配置・スライダー・前提', () => {
             { type: 'z', n: 5 }
           ],
           nuki: 2,
-          nukiEnabled: true
+          rule: DEFAULT_RULE
         }
       })
     );
@@ -364,10 +366,15 @@ describe(' UI監修: ボタン配置・スライダー・前提', () => {
     expect(html).not.toContain('>裏<');
   });
 
-  it('前提: 共通役牌モード(nukiEnabled=false)では北の表示自体を出さない', () => {
+  it("前提: 共通役牌モード(rule.north='yakuhai')では北の表示自体を出さない", () => {
     const html = render(
       view({
-        premise: { table: TABLE, dora: [], nuki: 0, nukiEnabled: false }
+        premise: {
+          table: TABLE,
+          dora: [],
+          nuki: 0,
+          rule: { ...DEFAULT_RULE, north: 'yakuhai' }
+        }
       })
     );
     expect(html).not.toContain('抜き北');
@@ -830,5 +837,290 @@ describe('完了チェックと読み上げ領域 (Issue #162)', () => {
       view({ available: false, run: { status: 'idle' } })
     );
     expect(unavailableHtml).toMatch(/<p[^>]*role="status"[^>]*><\/p>/);
+  });
+});
+
+describe('受け入れ・向聴・ルールの表示 (Issue 190)', () => {
+  it('190-T3-1: 14枚の各行に「M種 N枚」が1つずつあり、赤と非赤の五を1種として数えた値と一致する', () => {
+    const a: CandidateStat = {
+      ...cand({ type: 'z', n: 1 }, () => ({ ev: 900 })),
+      acceptance: [
+        { tile: { type: 'p', n: 5, red: false }, count: 2 },
+        { tile: { type: 'p', n: 5, red: true }, count: 1 },
+        { tile: { type: 's', n: 6 }, count: 4 }
+      ]
+    };
+    const b: CandidateStat = {
+      ...cand({ type: 'z', n: 2 }, () => ({ ev: 100 })),
+      acceptance: []
+    };
+    const html = render(view({ run: done([a, b]) }));
+    const rows = html.split('engine-candidates__row').slice(1);
+    expect(rows).toHaveLength(2);
+    const texts = rows.map(row => {
+      const matches = [
+        ...row.matchAll(
+          /<span class="engine-candidates__acceptance[^"]*">([^<]+)<\/span>/g
+        )
+      ];
+      expect(matches).toHaveLength(1);
+      return matches[0]?.[1];
+    });
+    expect(texts).toEqual(['2種 7枚', '0種 0枚']);
+  });
+
+  it('190-T3-2: 向聴戻しの行は data-back="true" にチップ→受け入れの順、他の行は data-back="false" でチップがない', () => {
+    const keep: CandidateStat = {
+      ...cand({ type: 'z', n: 1 }, () => ({ ev: 900 })),
+      shanten: 1,
+      acceptance: [{ tile: { type: 'p', n: 2 }, count: 4 }]
+    };
+    const back: CandidateStat = {
+      ...cand({ type: 'z', n: 2 }, () => ({ ev: 100 })),
+      shanten: 2,
+      acceptance: [{ tile: { type: 'p', n: 3 }, count: 3 }]
+    };
+    const html = render(view({ run: done([keep, back]) }));
+    const infos = [
+      ...html.matchAll(
+        /<span class="engine-candidates__info" data-back="(true|false)">([\s\S]*?)<\/span><\/span><span class="engine-candidates__value/g
+      )
+    ];
+    expect(infos).toHaveLength(2);
+    expect(infos[0]?.[1]).toBe('false');
+    // 意図的アサーション: 維持の行に「向聴戻し」チップが含まれないことを検証するため否定の部分一致を使用する
+    expect(infos[0]?.[2]).not.toContain('engine-candidates__chip');
+    expect(infos[0]?.[2]).toBe(
+      '<span class="engine-candidates__acceptance tabular-nums">1種 4枚</span>'
+    );
+
+    expect(infos[1]?.[1]).toBe('true');
+    const backInner = infos[1]?.[2] ?? '';
+    const chipPos = backInner.indexOf('engine-candidates__chip');
+    const accPos = backInner.indexOf('engine-candidates__acceptance');
+    expect(chipPos).toBeGreaterThan(-1);
+    expect(chipPos).toBeLessThan(accPos);
+  });
+
+  it('190-T3-3: 14枚の見出しの1列目に最小向聴「1向聴」「聴牌」が aria-hidden なしで表示される', () => {
+    const h1 = render(
+      view({
+        run: done([
+          { ...cand({ type: 'z', n: 1 }, () => ({ ev: 500 })), shanten: 1 },
+          { ...cand({ type: 'z', n: 2 }, () => ({ ev: 100 })), shanten: 2 }
+        ])
+      })
+    );
+    const header1 =
+      h1.match(
+        /<div class="engine-candidates__header">([\s\S]*?)<button/
+      )?.[1] ?? '';
+    expect(header1).toBe(
+      '<span class="engine-candidates__shanten">1向聴</span>'
+    );
+
+    const h0 = render(
+      view({
+        run: done([
+          { ...cand({ type: 'z', n: 1 }, () => ({ ev: 500 })), shanten: 0 },
+          { ...cand({ type: 'z', n: 2 }, () => ({ ev: 100 })), shanten: 1 }
+        ])
+      })
+    );
+    const header0 =
+      h0.match(
+        /<div class="engine-candidates__header">([\s\S]*?)<button/
+      )?.[1] ?? '';
+    expect(header0).toBe(
+      '<span class="engine-candidates__shanten">聴牌</span>'
+    );
+  });
+
+  it('190-T3-4: 13枚は計算後だけ .engine-acceptance に ShantenBody/TempaiBody を出し、ボタン・ツモ操作・計算文言を含まない', () => {
+    // 計算前(idle・running)は .engine-acceptance がない
+    // 意図的アサーション: 計算前の HTML に .engine-acceptance が出力されないことを検証するため否定の部分一致を使用する
+    expect(render(view({ run: { status: 'idle' } }))).not.toContain(
+      'engine-acceptance'
+    );
+    // 意図的アサーション: 計算中の HTML に .engine-acceptance が出力されないことを検証するため否定の部分一致を使用する
+    expect(
+      render(view({ run: { status: 'running', startedAt: 0, elapsedMs: 100 } }))
+    ).not.toContain('engine-acceptance');
+
+    // 1向聴以上: data-result-kind="shanten"、赤五と非赤五を分けて出力
+    const c2: CandidateStat = {
+      ...cand(null, () => ({ win: 0.2 })),
+      shanten: 2,
+      acceptance: [
+        { tile: { type: 'p', n: 5, red: false }, count: 2 },
+        { tile: { type: 'p', n: 5, red: true }, count: 1 }
+      ]
+    };
+    const h2 = render(view({ run: done([c2]) }));
+    const summaryPos = h2.indexOf('class="engine-summary"');
+    const accPos = h2.indexOf('class="engine-acceptance"');
+    expect(summaryPos).toBeGreaterThan(-1);
+    expect(accPos).toBeGreaterThan(summaryPos);
+    const acc2 = h2.slice(accPos);
+    expect(acc2.match(/data-result-kind="shanten"/g)).toHaveLength(1);
+    // 意図的アサーション: ShantenBody の見出し・集計・牌・枚数表示が含まれることを個別に検証するため部分一致を使用する
+    expect(acc2).toContain('2向聴');
+    // 意図的アサーション: 赤五と非赤五を1種として集計した値が ShantenBody に出ることを検証するため部分一致を使用する
+    expect(acc2).toContain('1種 3枚');
+    // 意図的アサーション: 非赤5筒と赤5筒が別々に並ぶことを検証するため部分一致を使用する
+    expect(acc2).toContain('aria-label="5筒"');
+    // 意図的アサーション: 赤5筒が表示されることを検証するため部分一致を使用する
+    expect(acc2).toContain('aria-label="赤5筒"');
+    // 意図的アサーション: カード内にボタン・ツモ操作・計算ボタン文言が含まれないことを検証するため否定の部分一致を使用する
+    expect(acc2).not.toContain('<button');
+    // 意図的アサーション: 牌のツモ操作用 aria-label が含まれないことを検証するため否定の部分一致を使用する
+    expect(acc2).not.toContain('をツモ');
+    // 意図的アサーション: 計算ボタンの文字が含まれないことを検証するため否定の部分一致を使用する
+    expect(acc2).not.toContain('計算');
+
+    // 0向聴: data-result-kind="tempai"
+    const c0: CandidateStat = {
+      ...cand(null, () => ({ win: 0.5 })),
+      shanten: 0,
+      acceptance: [{ tile: { type: 'z', n: 1 }, count: 2 }]
+    };
+    const h0 = render(view({ run: done([c0]) }));
+    const acc0 = h0.slice(h0.indexOf('class="engine-acceptance"'));
+    expect(acc0.match(/data-result-kind="tempai"/g)).toHaveLength(1);
+    // 意図的アサーション: TempaiBody の見出しと待ち枚数が出力されることを検証するため部分一致を使用する
+    expect(acc0).toContain('聴牌');
+    // 意図的アサーション: TempaiBody の待ち枚数表示を検証するため部分一致を使用する
+    expect(acc0).toContain('×2');
+    // 意図的アサーション: カード内にボタンが含まれないことを検証するため否定の部分一致を使用する
+    expect(acc0).not.toContain('<button');
+    // 意図的アサーション: ツモ操作が含まれないことを検証するため否定の部分一致を使用する
+    expect(acc0).not.toContain('をツモ');
+    // 意図的アサーション: 計算の文字が含まれないことを検証するため否定の部分一致を使用する
+    expect(acc0).not.toContain('計算');
+  });
+
+  it('190-T3-5: 前提のカードにルールピルが仕様順で表示され data-keep-stuck が設定される', () => {
+    const extractPills = (html: string) => {
+      const premise =
+        html.match(/<section class="engine-premise"[\s\S]*?<\/section>/)?.[0] ??
+        '';
+      return [
+        ...premise.matchAll(
+          /<span class="summary-card__pill([^"]*)"([^>]*)><span class="summary-card__pill-inner"[^>]*><span class="summary-card__count">([^<]+)<\/span>|<span class="summary-card__pill([^"]*)"([^>]*)><span class="summary-card__count">([^<]+)<\/span>/g
+        )
+      ].map(m => ({
+        isRule: (m[1] ?? m[4] ?? '').includes('engine-premise__rule'),
+        attrs: m[2] ?? m[5] ?? '',
+        text: m[3] ?? m[6] ?? ''
+      }));
+    };
+
+    // 所定値: 「赤2」「北 0」の順、ツモ損ピルなし
+    const defPills = extractPills(render(view()));
+    expect(defPills.map(p => p.text)).toEqual(['赤2', '北 0']);
+    expect(defPills[0]?.isRule).toBe(true);
+    // 意図的アサーション: 赤ピルが固定時に非表示(data-keep-stuck="false")であることを検証するため部分一致を使用する
+    expect(defPills[0]?.attrs).toContain('data-keep-stuck="false"');
+
+    // ツモ損を北家分折半: 「赤2」「北家分折半」「北 0」の順
+    const splitPills = extractPills(
+      render(
+        view({
+          premise: {
+            table: TABLE,
+            dora: [],
+            nuki: 0,
+            rule: { ...DEFAULT_RULE, tsumoLoss: 'north-split' }
+          }
+        })
+      )
+    );
+    expect(splitPills.map(p => p.text)).toEqual(['赤2', '北家分折半', '北 0']);
+    // 意図的アサーション: ツモ損ピルが固定時維持(data-keep-stuck="true")であることを検証するため部分一致を使用する
+    expect(splitPills[1]?.attrs).toContain('data-keep-stuck="true"');
+
+    // 共通役牌: 北 n(aria-label="抜き北 …")がなく「共通役牌」がある
+    const yakuhaiHtml = render(
+      view({
+        premise: {
+          table: TABLE,
+          dora: [],
+          nuki: 0,
+          rule: { ...DEFAULT_RULE, north: 'yakuhai' }
+        }
+      })
+    );
+    // 意図的アサーション: 共通役牌時に抜き北の aria-label がないことを検証するため否定の部分一致を使用する
+    expect(yakuhaiHtml).not.toContain('aria-label="抜き北');
+    const yakuhaiPills = extractPills(yakuhaiHtml);
+    expect(yakuhaiPills.map(p => p.text)).toEqual(['赤2', '共通役牌']);
+    // 意図的アサーション: 共通役牌ピルが固定時維持(data-keep-stuck="true")であることを検証するため部分一致を使用する
+    expect(yakuhaiPills[1]?.attrs).toContain('data-keep-stuck="true"');
+
+    // 複合ルールの順序
+    const comboPills = extractPills(
+      render(
+        view({
+          premise: {
+            table: TABLE,
+            dora: [],
+            nuki: 0,
+            rule: {
+              ...DEFAULT_RULE,
+              tsumoLoss: 'ron-split',
+              kuitan: false,
+              localYaku: true,
+              north: 'yakuhai'
+            }
+          }
+        })
+      )
+    );
+    expect(comboPills.map(p => p.text)).toEqual([
+      '赤2',
+      'ロン打点折半',
+      '喰い断なし',
+      'ローカル役あり',
+      '共通役牌'
+    ]);
+    expect(
+      comboPills.map(p => p.attrs.includes('data-keep-stuck="true"'))
+    ).toEqual([false, true, false, false, true]);
+  });
+
+  it('190-T3-6: engine.css に §3.5〜§3.7 のスタイル規則が定義されている', () => {
+    const css = readFileSync(new URL('./engine.css', import.meta.url), 'utf8');
+    const blockOf = (selectorRe: RegExp) => css.match(selectorRe)?.[0] ?? '';
+
+    const stuckRule = blockOf(
+      /\.engine-card\[data-stuck="true"\] \.engine-premise__rule\[data-keep-stuck="false"\] \{[^}]*\}/
+    );
+    // 意図的アサーション: 固定時の非表示規則を検証するため部分一致を使用する
+    expect(stuckRule).toContain('display: none;');
+
+    const premiseRule = blockOf(/\.engine-premise__rule \{[^}]*\}/);
+    // 意図的アサーション: ピル内折り返し禁止規則を検証するため部分一致を使用する
+    expect(premiseRule).toContain('white-space: nowrap;');
+
+    const acceptanceCss = blockOf(/\.engine-candidates__acceptance \{[^}]*\}/);
+    // 意図的アサーション: label-small の3トークンが揃っていることを検証するため部分一致を使用する
+    expect(acceptanceCss).toContain('--md-sys-typescale-label-small-font');
+    // 意図的アサーション: label-small-size の指定を検証するため部分一致を使用する
+    expect(acceptanceCss).toContain('--md-sys-typescale-label-small-size');
+    // 意図的アサーション: label-small-line-height の指定を検証するため部分一致を使用する
+    expect(acceptanceCss).toContain(
+      '--md-sys-typescale-label-small-line-height'
+    );
+
+    const tileRules = [...css.matchAll(/\.engine-candidates__tile \{[^}]*\}/g)];
+    expect(tileRules.length).toBeGreaterThanOrEqual(2);
+    // 意図的アサーション: 末尾ブロックの追加規則に min-width: 0 があることを検証するため部分一致を使用する
+    expect(tileRules[tileRules.length - 1]?.[0]).toContain('min-width: 0;');
+
+    const countersCss = blockOf(
+      /\.engine-premise \.summary-card__counters \{[^}]*\}/
+    );
+    // 意図的アサーション: 折り返し設定があることを検証するため部分一致を使用する
+    expect(countersCss).toContain('flex-wrap: wrap;');
   });
 });

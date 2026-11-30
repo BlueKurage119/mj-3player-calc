@@ -34,7 +34,8 @@ const cand = (
     tenpai: last.tenpai,
     win: last.win,
     ev: last.ev,
-    perTurn: pt
+    perTurn: pt,
+    acceptance: []
   };
 };
 
