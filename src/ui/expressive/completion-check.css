@@ -1,0 +1,94 @@
+/* 計算完了時のチェックマーク(MD3 トークンのみ使用・表示時間は --completion-check-hold の1か所で定義) */
+
+.completion-check {
+  --completion-check-hold: var(--md-sys-motion-duration-extra-long4);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--circular-progress-size, 3rem);
+  height: var(--circular-progress-size, 3rem);
+  flex-shrink: 0;
+  animation: completion-check-hold var(--completion-check-hold)
+    var(--md-sys-motion-easing-linear);
+}
+
+.completion-check__svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.completion-check__ring,
+.completion-check__mark {
+  fill: none;
+  stroke: var(--md-sys-color-primary);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+/* 基準スタイルは描き終わった状態にする(reduced-motion でそのまま完成図になる) */
+.completion-check__ring {
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+  stroke-dasharray: 113.1 113.1;
+  stroke-dashoffset: 0;
+  animation: completion-check-ring var(--md-sys-motion-duration-medium2)
+    var(--md-sys-motion-easing-emphasized-decelerate) backwards;
+  animation-fill-mode: backwards;
+}
+
+.completion-check__mark {
+  stroke-linejoin: round;
+  stroke-dasharray: 26.6 26.6;
+  stroke-dashoffset: 0;
+  animation: completion-check-mark var(--md-sys-motion-duration-short4)
+    var(--md-sys-motion-easing-emphasized-decelerate)
+    var(--md-sys-motion-duration-medium2) backwards;
+  animation-delay: var(--md-sys-motion-duration-medium2);
+  animation-fill-mode: backwards;
+}
+
+/* 描き始め前の丸キャップの点を見せないよう 0% は透明にする */
+@keyframes completion-check-ring {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 113.1;
+  }
+  1% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes completion-check-mark {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 26.6;
+  }
+  1% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes completion-check-hold {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .completion-check__ring,
+  .completion-check__mark {
+    animation: none;
+  }
+}

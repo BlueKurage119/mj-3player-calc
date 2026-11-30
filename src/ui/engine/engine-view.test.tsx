@@ -48,6 +48,7 @@ const view = (over: Partial<EngineViewProps> = {}): EngineViewProps => ({
   run: { status: 'idle' },
   onRun: noop,
   onCancel: noop,
+  onCheckDone: noop,
   result: {
     displayTurn: 3,
     onTurnChange: noop,
@@ -767,5 +768,67 @@ describe('第8版: 並びとスタイル', () => {
   it('巡目別の表の部品は残っていない', () => {
     const files = readdirSync(new URL('.', import.meta.url));
     expect(files.some(f => f.startsWith('TurnTable'))).toBe(false);
+  });
+});
+
+describe('完了チェックと読み上げ領域 (Issue #162)', () => {
+  it('162-V1: checking では CompletionCheck・完了・waitedMs・計算する(有効)を出し、結果と時間がかかりますを出さず、読み上げ文言を出す', () => {
+    const html = render(
+      view({
+        slow: true,
+        run: {
+          status: 'checking',
+          candidates: [cand(null, () => ({ win: 0.2 }))],
+          elapsedMs: 21_000,
+          waitedMs: 23_000,
+          key: 'k'
+        }
+      })
+    );
+    // 意図的アサーション: checking 状態で描画されるべき要素・文言と除外されるべき要素・文言を個別に検証
+    expect(html).toContain('class="completion-check"');
+    expect(html).not.toContain('circular-progress');
+    expect(html).toContain('>完了<');
+    expect(html).toContain('>23秒<');
+    expect(html).not.toContain('計算中…');
+    expect(html).not.toContain('21秒');
+    expect(html).toContain('計算する');
+    expect(html).not.toContain('中止');
+    expect(html).not.toContain('engine-result');
+    expect(html).not.toContain('時間がかかります');
+
+    // 計算方法の選択肢が disabled でない
+    const methodBlock =
+      html.match(/role="radiogroup"[\s\S]*?<\/div>/)?.[0] ?? '';
+    expect(methodBlock).not.toContain('disabled');
+
+    // role="status" の文言が「計算が終わりました」
+    expect(html).toMatch(/<p[^>]*role="status"[^>]*>計算が終わりました<\/p>/);
+  });
+
+  it('162-V2: running と available=false・idle では role="status" が計算中ブロックの外に空で存在し、running の表示順が保たれる', () => {
+    const runningHtml = render(
+      view({
+        run: { status: 'running', startedAt: 0, elapsedMs: 5000 }
+      })
+    );
+    // 意図的アサーション: 読み上げ領域が計算中ブロック外に空で存在し、running 要素の順序が保たれることを検証
+    expect(runningHtml).toMatch(/<p[^>]*role="status"[^>]*><\/p>/);
+    const runningBlock =
+      runningHtml.match(
+        /<div class="engine-screen__running">[\s\S]*?<\/div>/
+      )?.[0] ?? '';
+    expect(runningBlock).not.toContain('role="status"');
+    const iInd = runningHtml.indexOf('circular-progress');
+    const iLabel = runningHtml.indexOf('計算中…');
+    const iElapsed = runningHtml.indexOf('engine-screen__elapsed');
+    expect(iInd).toBeGreaterThan(-1);
+    expect(iInd).toBeLessThan(iLabel);
+    expect(iLabel).toBeLessThan(iElapsed);
+
+    const unavailableHtml = render(
+      view({ available: false, run: { status: 'idle' } })
+    );
+    expect(unavailableHtml).toMatch(/<p[^>]*role="status"[^>]*><\/p>/);
   });
 });

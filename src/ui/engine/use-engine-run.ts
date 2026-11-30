@@ -16,6 +16,7 @@ export interface UseEngineRun {
   state: EngineRunState;
   run: EngineRunner['run'];
   cancel: EngineRunner['cancel'];
+  finishCheck: EngineRunner['finishCheck'];
 }
 
 /**
@@ -42,6 +43,7 @@ export function useEngineRun(
   return {
     state,
     run: runner.run,
-    cancel: runner.cancel
+    cancel: runner.cancel,
+    finishCheck: runner.finishCheck
   };
 }

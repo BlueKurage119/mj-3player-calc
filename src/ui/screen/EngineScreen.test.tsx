@@ -975,3 +975,77 @@ describe('F3-2 計算画面離脱時の dispose (Issue #151 / #139 U-10)', () =>
     ).not.toBeNull();
   }, 30_000);
 });
+
+describe('完了チェック演出の画面結合 (Issue #162)', () => {
+  it('162-S1: 5秒以上待った完了ではチェックと「完了」が出て animationend で結果と読み上げが残り、5秒未満ではチェックを経ず結果が出て読み上げは空になる', async () => {
+    const harness = createFakeClientHarness();
+    const { view } = await mountScreen(
+      [{ type: 'add-hand-tiles', tiles: HAND_13_2SHANTEN }],
+      harness
+    );
+
+    let now = 1000;
+    const spy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      // 1回目: 5000ms 以上待って解決 -> checking
+      fireEvent.click(mustQuery(view.container, '.engine-screen__run'));
+      now = 6000;
+      await act(async () => {
+        harness.resolveLatest({
+          id: 1,
+          type: 'ok',
+          candidates: [sampleCandidate],
+          elapsedMs: 5000
+        });
+      });
+
+      const check = mustQuery(view.container, '.completion-check');
+      expect(
+        mustQuery(view.container, '.engine-screen__running-label').textContent
+      ).toBe('完了');
+      expect(view.container.querySelector('.engine-result')).toBeNull();
+      expect(mustQuery(view.container, '[role="status"]').textContent).toBe(
+        '計算が終わりました'
+      );
+
+      // animationend を送ると結果が出てチェックは消え、読み上げ文言は残る
+      fireEvent.animationEnd(check, {
+        animationName: 'completion-check-hold'
+      });
+      await waitFor(
+        () => {
+          expect(view.container.querySelector('.engine-result')).not.toBeNull();
+        },
+        { timeout: WAIT_TIMEOUT_MS }
+      );
+      expect(view.container.querySelector('.completion-check')).toBeNull();
+      expect(mustQuery(view.container, '[role="status"]').textContent).toBe(
+        '計算が終わりました'
+      );
+
+      // 2回目: 5000ms 未満で解決 -> チェックを経ずに結果が出て、読み上げは空
+      now = 10_000;
+      fireEvent.click(mustQuery(view.container, '.engine-screen__run'));
+      now = 14_999;
+      await act(async () => {
+        harness.resolveLatest({
+          id: 2,
+          type: 'ok',
+          candidates: [sampleCandidate],
+          elapsedMs: 4999
+        });
+      });
+
+      await waitFor(
+        () => {
+          expect(view.container.querySelector('.engine-result')).not.toBeNull();
+        },
+        { timeout: WAIT_TIMEOUT_MS }
+      );
+      expect(view.container.querySelector('.completion-check')).toBeNull();
+      expect(mustQuery(view.container, '[role="status"]').textContent).toBe('');
+    } finally {
+      spy.mockRestore();
+    }
+  }, 30_000);
+});

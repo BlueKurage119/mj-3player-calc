@@ -90,6 +90,7 @@ export function EngineScreen({
         engine.run(buildEngineRequest(nextId.current, app, conditions), key);
       }}
       onCancel={engine.cancel}
+      onCheckDone={engine.finishCheck}
       result={{
         displayTurn,
         onTurnChange: turn =>

@@ -5,7 +5,11 @@ import {
   type TileOrBack,
   compareTiles
 } from '../../core/tile';
-import { CircularProgress, ConnectedButtonGroup } from '../expressive';
+import {
+  CircularProgress,
+  CompletionCheck,
+  ConnectedButtonGroup
+} from '../expressive';
 import { SYMBOL_ARROW_BACK, SYMBOL_HELP, SymbolIcon } from '../icons';
 import { Button, IconButton } from '../md';
 import { useFitTiles } from '../screen/use-fit-tiles';
@@ -47,6 +51,8 @@ export interface EngineViewProps {
   run: EngineRunState;
   onRun: () => void;
   onCancel: () => void;
+  /** checking の表示(チェック)が終わったときに呼ぶ */
+  onCheckDone: () => void;
   result: Pick<
     EngineResultProps,
     'displayTurn' | 'onTurnChange' | 'rankMetric' | 'onRankMetricChange'
@@ -102,6 +108,13 @@ const EngineHandRow = memo(function EngineHandRow({
 export function EngineView(props: EngineViewProps): React.JSX.Element {
   const { run } = props;
   const running = run.status === 'running';
+  const checking = run.status === 'checking';
+  const [announce, setAnnounce] = useState(false);
+  if (checking && !announce) {
+    setAnnounce(true);
+  } else if (!checking && run.status !== 'done' && announce) {
+    setAnnounce(false);
+  }
   // 前提と手牌のカードは、ヘッダーの下に固定する(初期画面の要約カードと同じ流儀。ヘッダーの高さを実測)
   const headerRef = useRef<HTMLElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -206,15 +219,27 @@ export function EngineView(props: EngineViewProps): React.JSX.Element {
         ) : (
           <p className="engine-screen__error">計算できません</p>
         )}
-        {props.available && running ? (
+        {props.available && (running || checking) ? (
           <div className="engine-screen__running">
-            <CircularProgress label="計算中" />
-            <p className="engine-screen__running-label">計算中…</p>
+            {checking ? (
+              <CompletionCheck onDone={props.onCheckDone} />
+            ) : (
+              <CircularProgress label="計算中" />
+            )}
+            <p className="engine-screen__running-label">
+              {checking ? '完了' : '計算中…'}
+            </p>
             <span className="engine-screen__elapsed tabular-nums">
-              {formatElapsed(run.elapsedMs)}
+              {formatElapsed(
+                run.status === 'checking' ? run.waitedMs : run.elapsedMs
+              )}
             </span>
           </div>
         ) : null}
+        {/* biome-ignore lint/a11y/useSemanticElements: 設計書 issue-162 §5.3 で指定された WAI-ARIA status パターンのため */}
+        <p role="status" aria-live="polite" className="engine-screen__status">
+          {announce ? '計算が終わりました' : ''}
+        </p>
         {run.status === 'failed' ? (
           <p className="engine-screen__error">{FAIL_MESSAGES[run.reason]}</p>
         ) : null}
