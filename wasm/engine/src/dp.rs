@@ -92,7 +92,11 @@ fn select_best_next(
     (best_sid, best_disc, best_val)
 }
 
-/// 後退 DP と前進計算を実行する (§3.3・§3.4・§3.7・§5.3)
+/// 後退 DP を実行する (§3.3・§3.4・§5.3、#167)
+///
+/// 返り値は候補ごとに `[tenpai, win, ev, perTurn(k=1..=max_t) * 3]` の平坦な配列。
+/// `perTurn[k-1]` は `dp[k][root][e=0]`(残り k 回で期待値最大の方針をとった値)で、
+/// `k = max_t` の要素は要約と同値となる。`max_t == 0` のときは要約の3値のみ。
 ///
 /// `target_roots`: 指定すればその root_state_ids の添字分だけ結果を計算・返却する
 /// (None なら全 root_state_ids 分)
@@ -253,17 +257,13 @@ pub fn run_solve(
         }
     }
 
-    // 前進計算: 指定候補ごとに [tenpai, win, ev, perTurn(draw_1..draw_T) * 3]
+    // 出力の構築: 指定候補ごとに [tenpai, win, ev, perTurn(k=1..=max_t) * 3]
     let stride = 3 + max_t * 3;
     let roots_count = match target_roots {
         Some(list) => list.len(),
         None => state.root_state_ids.len(),
     };
     let mut result = Vec::with_capacity(roots_count * stride);
-
-    let mut cur_mass = vec![0.0f64; num_states * e_count];
-    let mut next_mass = vec![0.0f64; num_states * e_count];
-    let mut rinshan_mass = vec![0.0f64; num_tempai * e_count];
 
     for i_idx in 0..roots_count {
         let root_pos = match target_roots {
@@ -276,129 +276,11 @@ pub fn run_solve(
         result.push(dp[root_dp_idx + 1]);
         result.push(dp[root_dp_idx + 2]);
 
-        if max_t == 0 {
-            continue;
-        }
-
-        cur_mass.fill(0.0);
-        cur_mass[root_sid * e_count] = 1.0;
-        let mut cum_win = 0.0;
-        let mut cum_ev = 0.0;
-
-        for turn in 1..=max_t {
-            let t = max_t + 1 - turn;
-            next_mass.fill(0.0);
-            rinshan_mass.fill(0.0);
-
-            for sid in 0..num_states {
-                let hand = state.states[sid].hand;
-                let shanten = state.states[sid].shanten;
-
-                if shanten == 0 {
-                    let tid =
-                        state.states[sid].tempai_index.expect("tempai_index missing") as usize;
-
-                    for e in 0..e_count {
-                        let m0 = cur_mass[sid * e_count + e];
-                        let m1 = if nuki_mode && e > 0 {
-                            rinshan_mass[tid * e_count + e]
-                        } else {
-                            0.0
-                        };
-                        if m0 == 0.0 && m1 == 0.0 {
-                            continue;
-                        }
-                        let (counts, total_c) =
-                            remaining_counts(&hand, &state.h0, &state.u0, nuki_mode, e as u8);
-                        if total_c == 0 {
-                            next_mass[sid * e_count + e] += m0 + m1;
-                            continue;
-                        }
-                        let total_f = total_c as f64;
-
-                        for (r, mass) in [(0usize, m0), (1usize, m1)] {
-                            if mass == 0.0 {
-                                continue;
-                            }
-                            for (k, &ck) in counts.iter().enumerate() {
-                                if ck == 0 {
-                                    continue;
-                                }
-                                let prob = mass * (ck as f64) / total_f;
-                                let wp = wait_lookup[tid * NUM_TILES + k];
-                                if wp != u32::MAX {
-                                    let v_idx = ((wp as usize) * e_count + e) * 2 + r;
-                                    let v = values[v_idx];
-                                    if v > 0.0 {
-                                        cum_win += prob;
-                                        cum_ev += prob * v;
-                                        continue;
-                                    }
-                                }
-                                if nuki_mode && k == NORTH_INDEX {
-                                    if e + 1 < e_count {
-                                        rinshan_mass[tid * e_count + (e + 1)] += prob;
-                                    }
-                                    continue;
-                                }
-                                next_mass[sid * e_count + e] += prob;
-                            }
-                        }
-                    }
-                } else {
-                    let trans_offset = state.states[sid].trans_offset as usize;
-                    let trans_len = state.states[sid].trans_len as usize;
-
-                    for e in 0..e_count {
-                        let mass = cur_mass[sid * e_count + e];
-                        if mass == 0.0 {
-                            continue;
-                        }
-                        let (counts, total_c) =
-                            remaining_counts(&hand, &state.h0, &state.u0, nuki_mode, e as u8);
-                        if total_c == 0 {
-                            continue;
-                        }
-                        let total_f = total_c as f64;
-
-                        if nuki_mode && counts[NORTH_INDEX] > 0 && e + 1 < e_count {
-                            let p_north = (counts[NORTH_INDEX] as f64) / total_f;
-                            cur_mass[sid * e_count + (e + 1)] += mass * p_north;
-                        }
-
-                        for tr in &state.transitions[trans_offset..(trans_offset + trans_len)] {
-                            let ck = counts[tr.draw as usize];
-                            if ck == 0 {
-                                continue;
-                            }
-                            let pk = (ck as f64) / total_f;
-                            let (best_sid, _, _) = select_best_next(
-                                state,
-                                &dp,
-                                t - 1,
-                                e,
-                                e_count,
-                                tr.next_offset,
-                                tr.next_len,
-                            );
-                            next_mass[best_sid as usize * e_count + e] += mass * pk;
-                        }
-                    }
-                }
-            }
-
-            std::mem::swap(&mut cur_mass, &mut next_mass);
-
-            let mut cur_tenpai_mass = 0.0;
-            for &sid in &state.tempai_states {
-                let base = sid as usize * e_count;
-                for e in 0..e_count {
-                    cur_tenpai_mass += cur_mass[base + e];
-                }
-            }
-            result.push((cum_win + cur_tenpai_mass).min(1.0));
-            result.push(cum_win.min(1.0));
-            result.push(cum_ev);
+        for k in 1..=max_t {
+            let k_dp_idx = dp_idx(k, root_sid, 0, num_states, e_count);
+            result.push(dp[k_dp_idx]);
+            result.push(dp[k_dp_idx + 1]);
+            result.push(dp[k_dp_idx + 2]);
         }
     }
 

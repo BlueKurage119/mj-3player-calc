@@ -183,13 +183,13 @@ pub fn search(
     SearchResult { inner: state }
 }
 
-/// 全候補に対する後退 DP と前進計算を実行する (§5.3)
+/// 全候補に対する後退 DP を実行する (§5.3)
 #[wasm_bindgen]
 pub fn solve(handle: &mut SearchResult, values: &[f64]) -> Vec<f64> {
     run_solve(&mut handle.inner, values, None)
 }
 
-/// 指定した候補インデックス群だけに対して後退 DP と前進計算を実行する
+/// 指定した候補インデックス群だけに対して後退 DP を実行する
 #[wasm_bindgen]
 pub fn solve_for_candidates(
     handle: &mut SearchResult,
@@ -254,7 +254,7 @@ mod tests {
     }
 
     #[test]
-    fn forward_keeps_tempai_mass_when_wall_empty() {
+    fn dp_keeps_tempai_value_when_wall_empty() {
         let mut h0 = [0u8; 34];
         h0[9] = 3;
         h0[10] = 1;
@@ -287,7 +287,7 @@ mod tests {
     }
 
     #[test]
-    fn forward_keeps_rinshan_tempai_mass_when_wall_empty() {
+    fn dp_keeps_rinshan_tempai_value_when_wall_empty() {
         let mut h0 = [0u8; 34];
         h0[9] = 3;
         h0[10] = 1;
@@ -318,6 +318,167 @@ mod tests {
         }
         for &idx in &[1usize, 2, 4, 5, 7, 8] {
             assert!(out[idx].abs() < 1e-12, "out[{idx}] = {}", out[idx]);
+        }
+    }
+
+    fn build_deterministic_values(res: &SearchResult) -> Vec<f64> {
+        let hands = res.tempai_hands();
+        let counts = res.tempai_wait_counts();
+        let waits = res.tempai_wait_tiles();
+        let e_count = res.max_extra_nuki() as usize + 1;
+        let mut values = Vec::with_capacity(waits.len() * e_count * 2);
+        let mut cursor = 0usize;
+        for (tid, &wc) in counts.iter().enumerate() {
+            let hand = &hands[tid * 34..(tid + 1) * 34];
+            let mut sum_jh = 0usize;
+            for (j, &c) in hand.iter().enumerate() {
+                sum_jh += j * (c as usize);
+            }
+            for wi in 0..(wc as usize) {
+                let w = waits[cursor + wi] as usize;
+                let v = 1000.0 + 100.0 * (((sum_jh + 3 * w) % 7) as f64);
+                for _e in 0..e_count {
+                    values.push(v);
+                    values.push(v);
+                }
+            }
+            cursor += wc as usize;
+        }
+        values
+    }
+
+    fn r1_test_hands() -> [(&'static str, [u8; 34]); 2] {
+        let mut h_2s = [0u8; 34]; // 34467s12z
+        h_2s[20] = 1;
+        h_2s[21] = 2;
+        h_2s[23] = 1;
+        h_2s[24] = 1;
+        h_2s[27] = 1;
+        h_2s[28] = 1;
+
+        let mut h_1s = [0u8; 34]; // 28p12377s
+        h_1s[10] = 1;
+        h_1s[16] = 1;
+        h_1s[18] = 1;
+        h_1s[19] = 1;
+        h_1s[20] = 1;
+        h_1s[24] = 2;
+
+        [("34467s12z", h_2s), ("28p12377s", h_1s)]
+    }
+
+    fn make_u0_for_test(h0: &[u8; 34]) -> [u8; 34] {
+        let mut u0 = [0u8; 34];
+        for i in 0..34 {
+            if !(1..=7).contains(&i) {
+                u0[i] = 4 - h0[i];
+            }
+        }
+        u0
+    }
+
+    #[test]
+    fn i167_r1_per_turn_equals_resolved_summary() {
+        let limits = make_tile_limits(true);
+        for (name, h0) in r1_test_hands() {
+            let s0 = calc_shanten(&h0, &limits, 2, Mode::all(), false, true)
+                .unwrap()
+                .unwrap();
+            let u0 = make_u0_for_test(&h0);
+            for m in [0u8, 1u8] {
+                let mut res18 = search(&h0, &h0, 2, &u0, &limits, false, 18, true, true, m, s0);
+                let val18 = build_deterministic_values(&res18);
+                let out18 = solve(&mut res18, &val18);
+                assert_eq!(out18.len(), 3 + 18 * 3);
+
+                // k=18: 同じ出力の out[54..57] と out[0..3] の一致
+                assert!(
+                    (out18[54] - out18[0]).abs() < 1e-12,
+                    "{name} M={m} k=18 tenpai mismatch"
+                );
+                assert!(
+                    (out18[55] - out18[1]).abs() < 1e-12,
+                    "{name} M={m} k=18 win mismatch"
+                );
+                assert!(
+                    (out18[56] - out18[2]).abs() < 1e-9,
+                    "{name} M={m} k=18 ev mismatch"
+                );
+
+                for k in [1usize, 2, 9, 17] {
+                    let mut resk =
+                        search(&h0, &h0, 2, &u0, &limits, false, k as u32, true, true, m, s0);
+                    let valk = build_deterministic_values(&resk);
+                    let outk = solve(&mut resk, &valk);
+                    let base = 3 + 3 * (k - 1);
+                    assert!(
+                        (out18[base] - outk[0]).abs() < 1e-12,
+                        "{name} M={m} k={k} tenpai: {} vs {}",
+                        out18[base],
+                        outk[0]
+                    );
+                    assert!(
+                        (out18[base + 1] - outk[1]).abs() < 1e-12,
+                        "{name} M={m} k={k} win: {} vs {}",
+                        out18[base + 1],
+                        outk[1]
+                    );
+                    assert!(
+                        (out18[base + 2] - outk[2]).abs() < 1e-9,
+                        "{name} M={m} k={k} ev: {} vs {}",
+                        out18[base + 2],
+                        outk[2]
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn i167_r2_per_turn_ev_monotone_and_bounded() {
+        let limits = make_tile_limits(true);
+        for (name, h0) in r1_test_hands() {
+            let s0 = calc_shanten(&h0, &limits, 2, Mode::all(), false, true)
+                .unwrap()
+                .unwrap();
+            let u0 = make_u0_for_test(&h0);
+            for m in [0u8, 1u8] {
+                let mut res18 = search(&h0, &h0, 2, &u0, &limits, false, 18, true, true, m, s0);
+                let val18 = build_deterministic_values(&res18);
+                let out18 = solve(&mut res18, &val18);
+
+                let mut prev_ev = 0.0f64;
+                for k in 1..=18usize {
+                    let base = 3 + 3 * (k - 1);
+                    let tenpai = out18[base];
+                    let win = out18[base + 1];
+                    let ev = out18[base + 2];
+
+                    assert!(
+                        win >= -1e-12,
+                        "{name} M={m} k={k} win < 0: {win}"
+                    );
+                    assert!(
+                        win <= tenpai + 1e-12,
+                        "{name} M={m} k={k} win > tenpai: {win} > {tenpai}"
+                    );
+                    assert!(
+                        tenpai <= 1.0 + 1e-12,
+                        "{name} M={m} k={k} tenpai > 1: {tenpai}"
+                    );
+                    assert!(
+                        ev >= -1e-9,
+                        "{name} M={m} k={k} ev < 0: {ev}"
+                    );
+                    if k > 1 {
+                        assert!(
+                            ev >= prev_ev - 1e-9,
+                            "{name} M={m} k={k} ev not monotone: {ev} < {prev_ev}"
+                        );
+                    }
+                    prev_ev = ev;
+                }
+            }
         }
     }
 }
