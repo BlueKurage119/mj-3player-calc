@@ -39,8 +39,8 @@ const cand = (
 };
 
 describe('chart-series', () => {
-  it('U-7: 巡目 i は残りツモ 18−i 回の累積 = perTurn[17−i](境界 i=1・17、範囲外は端に丸める)', () => {
-    // draw=k+1 回の累積値 = (k+1)/100 を持つ候補
+  it('U-7: 巡目 i は残りツモ 18−i 回の値 = perTurn[17−i](境界 i=1・17、範囲外は端に丸める)', () => {
+    // 残り k+1 回の値 = (k+1)/100 を持つ候補
     const c = cand(1, d => ({ win: d / 100, tenpai: d / 50, ev: d * 10 }));
     // i=1 → 残り17回 → perTurn[16](draw=17)
     expect(statAt(c, 1)).toMatchObject({ remaining: 17, win: 0.17, ev: 170 });
@@ -72,7 +72,7 @@ describe('chart-series', () => {
     }
   });
 
-  it('U-7: 1巡目が最大で巡目が進むと下がる(累積が増える候補でも、巡目の向きは逆)', () => {
+  it('U-7: 1巡目が最大で巡目が進むと下がる(残り回数とともに値が増える候補でも、巡目の向きは逆)', () => {
     const c = cand(1, d => ({ win: d / 100, ev: d * 10 }));
     const vs = toRateSeries(c)[0]?.values ?? [];
     expect(vs[0]).toBe(0.17);
