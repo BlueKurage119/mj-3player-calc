@@ -1022,7 +1022,7 @@ describe('受け入れ・向聴・ルールの表示 (Issue 190)', () => {
     // 意図的アサーション: 赤ピルが固定時に非表示(data-keep-stuck="false")であることを検証するため部分一致を使用する
     expect(defPills[0]?.attrs).toContain('data-keep-stuck="false"');
 
-    // ツモ損を北家分折半: 「赤2」「北家分折半」「北 0」の順
+    // ツモ損を北家分折半: 「赤2」「北家折半」「北 0」の順
     const splitPills = extractPills(
       render(
         view({
@@ -1035,7 +1035,7 @@ describe('受け入れ・向聴・ルールの表示 (Issue 190)', () => {
         })
       )
     );
-    expect(splitPills.map(p => p.text)).toEqual(['赤2', '北家分折半', '北 0']);
+    expect(splitPills.map(p => p.text)).toEqual(['赤2', '北家折半', '北 0']);
     // 意図的アサーション: ツモ損ピルが固定時維持(data-keep-stuck="true")であることを検証するため部分一致を使用する
     expect(splitPills[1]?.attrs).toContain('data-keep-stuck="true"');
 
@@ -1078,14 +1078,42 @@ describe('受け入れ・向聴・ルールの表示 (Issue 190)', () => {
     );
     expect(comboPills.map(p => p.text)).toEqual([
       '赤2',
-      'ロン打点折半',
-      '喰い断なし',
-      'ローカル役あり',
+      'ロン折半',
       '共通役牌'
     ]);
     expect(
       comboPills.map(p => p.attrs.includes('data-keep-stuck="true"'))
-    ).toEqual([false, true, false, false, true]);
+    ).toEqual([false, true, true]);
+
+    // 差分の6項目をすべて変えても、差分のピルは画面に出ない(赤と北 n だけ)
+    const diffHtml = render(
+      view({
+        premise: {
+          table: TABLE,
+          dora: [],
+          nuki: 0,
+          rule: {
+            ...DEFAULT_RULE,
+            kuitan: false,
+            roundedMangan: true,
+            accumlatedYakuman: false,
+            doubleWindFu: 2,
+            localYaku: true,
+            multipleYakuman: false,
+            kokushi13DoubleYakuman: false,
+            suankoTankiDoubleYakuman: false,
+            daisushiDoubleYakuman: false,
+            pureChurenDoubleYakuman: false
+          }
+        }
+      })
+    );
+    expect(extractPills(diffHtml).map(p => p.text)).toEqual(['赤2', '北 0']);
+    const premiseHtml =
+      diffHtml.match(
+        /<section class="engine-premise"[\s\S]*?<\/section>/
+      )?.[0] ?? '';
+    expect(premiseHtml.match(/engine-premise__rule/g)?.length).toBe(1);
   });
 
   it('190-T3-6: engine.css に §3.5〜§3.7 のスタイル規則が定義されている', () => {

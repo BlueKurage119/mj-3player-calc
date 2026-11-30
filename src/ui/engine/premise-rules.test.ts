@@ -3,7 +3,7 @@ import { DEFAULT_RULE, type Rule } from '../../core/rule';
 import { premiseRuleLabels } from './premise-rules';
 
 describe('premiseRuleLabels (Issue 190)', () => {
-  it('190-T2-1: 各ルール項目・選択肢ごとに期待するピルと keepWhenStuck を返し、対象外項目を出さない', () => {
+  it('190-T2-1: 出す3項目の全選択肢で期待するピルと keepWhenStuck を返し、対象外項目を出さない', () => {
     // 所定値そのままは赤2のみ(ツモ損は所定値なので出さない)
     expect(premiseRuleLabels(DEFAULT_RULE)).toEqual([
       { key: 'red', label: '赤2', keepWhenStuck: false }
@@ -17,52 +17,18 @@ describe('premiseRuleLabels (Issue 190)', () => {
       { key: 'red', label: '赤4', keepWhenStuck: false }
     ]);
 
-    // ツモ損(所定値と違うときだけ出て keepWhenStuck: true)
+    // ツモ損(所定値と違うときだけ出て keepWhenStuck: true。短い表記)
     expect(
       premiseRuleLabels({ ...DEFAULT_RULE, tsumoLoss: 'north-split' })
     ).toEqual([
       { key: 'red', label: '赤2', keepWhenStuck: false },
-      { key: 'tsumoLoss', label: '北家分折半', keepWhenStuck: true }
+      { key: 'tsumoLoss', label: '北家折半', keepWhenStuck: true }
     ]);
     expect(
       premiseRuleLabels({ ...DEFAULT_RULE, tsumoLoss: 'ron-split' })
     ).toEqual([
       { key: 'red', label: '赤2', keepWhenStuck: false },
-      { key: 'tsumoLoss', label: 'ロン打点折半', keepWhenStuck: true }
-    ]);
-
-    // 喰い断なし(副露の有無を受け取らずに出す)
-    expect(premiseRuleLabels({ ...DEFAULT_RULE, kuitan: false })).toEqual([
-      { key: 'red', label: '赤2', keepWhenStuck: false },
-      { key: 'kuitan', label: '喰い断なし', keepWhenStuck: false }
-    ]);
-
-    // 切り上げ満貫
-    expect(premiseRuleLabels({ ...DEFAULT_RULE, roundedMangan: true })).toEqual(
-      [
-        { key: 'red', label: '赤2', keepWhenStuck: false },
-        { key: 'roundedMangan', label: '切り上げ満貫', keepWhenStuck: false }
-      ]
-    );
-
-    // 数え役満なし
-    expect(
-      premiseRuleLabels({ ...DEFAULT_RULE, accumlatedYakuman: false })
-    ).toEqual([
-      { key: 'red', label: '赤2', keepWhenStuck: false },
-      { key: 'accumlatedYakuman', label: '数え役満なし', keepWhenStuck: false }
-    ]);
-
-    // 連風牌の雀頭
-    expect(premiseRuleLabels({ ...DEFAULT_RULE, doubleWindFu: 2 })).toEqual([
-      { key: 'red', label: '赤2', keepWhenStuck: false },
-      { key: 'doubleWindFu', label: '連風2符', keepWhenStuck: false }
-    ]);
-
-    // ローカル役あり
-    expect(premiseRuleLabels({ ...DEFAULT_RULE, localYaku: true })).toEqual([
-      { key: 'red', label: '赤2', keepWhenStuck: false },
-      { key: 'localYaku', label: 'ローカル役あり', keepWhenStuck: false }
+      { key: 'tsumoLoss', label: 'ロン折半', keepWhenStuck: true }
     ]);
 
     // 北の扱い(共通役牌のみ keepWhenStuck: true)
@@ -83,85 +49,91 @@ describe('premiseRuleLabels (Issue 190)', () => {
     ).toEqual([{ key: 'red', label: '赤2', keepWhenStuck: false }]);
   });
 
-  it('190-T2-2: 役満まわり5項目の組み合わせ Y0〜Y4 がすべて設計書の仕様どおりになる', () => {
-    const doubleKeys = [
-      'kokushi13DoubleYakuman',
-      'suankoTankiDoubleYakuman',
-      'daisushiDoubleYakuman',
-      'pureChurenDoubleYakuman'
-    ] as const;
+  it('190-T2-2: 差分の6項目を変えてもピルが出ない', () => {
+    const onlyRed = [{ key: 'red', label: '赤2', keepWhenStuck: false }];
+    const changes: Partial<Rule>[] = [
+      { kuitan: false },
+      { roundedMangan: true },
+      { accumlatedYakuman: false },
+      { doubleWindFu: 2 },
+      { localYaku: true },
+      { multipleYakuman: false },
+      { kokushi13DoubleYakuman: false },
+      { suankoTankiDoubleYakuman: false },
+      { daisushiDoubleYakuman: false },
+      { pureChurenDoubleYakuman: false }
+    ];
+    for (const change of changes) {
+      expect(
+        premiseRuleLabels({ ...DEFAULT_RULE, ...change }),
+        JSON.stringify(change)
+      ).toEqual(onlyRed);
+    }
 
-    // Y0: 5項目すべて所定値(true) -> 出ない
-    expect(
-      premiseRuleLabels(DEFAULT_RULE).some(x => x.key === 'yakumanVariants')
-    ).toBe(false);
-
-    const assertYakumanOff = (rule: Rule, name: string) => {
-      const items = premiseRuleLabels(rule).filter(
-        x => x.key === 'yakumanVariants'
-      );
-      expect(items, name).toEqual([
-        { key: 'yakumanVariants', label: '多倍役満なし', keepWhenStuck: false }
-      ]);
-    };
-
-    // Y1: 5項目すべて false
-    assertYakumanOff(
-      {
-        ...DEFAULT_RULE,
-        multipleYakuman: false,
-        kokushi13DoubleYakuman: false,
-        suankoTankiDoubleYakuman: false,
-        daisushiDoubleYakuman: false,
-        pureChurenDoubleYakuman: false
-      },
-      'Y1'
-    );
-
-    // Y2: 役満の複合だけ false、ダブル役満の4項目は true
-    assertYakumanOff({ ...DEFAULT_RULE, multipleYakuman: false }, 'Y2');
-
-    // Y3: 役満の複合は true、ダブル役満の4項目がすべて false
-    assertYakumanOff(
-      {
-        ...DEFAULT_RULE,
-        kokushi13DoubleYakuman: false,
-        suankoTankiDoubleYakuman: false,
-        daisushiDoubleYakuman: false,
-        pureChurenDoubleYakuman: false
-      },
-      'Y3'
-    );
-
-    // Y4: ダブル役満の4項目のうち1つだけ false にした4通りすべて
-    for (const k of doubleKeys) {
-      assertYakumanOff({ ...DEFAULT_RULE, [k]: false }, `Y4:${k}`);
+    // 10項目をすべて変えても同じ
+    const all = Object.assign({}, ...changes) as Partial<Rule>;
+    const labels = premiseRuleLabels({ ...DEFAULT_RULE, ...all });
+    expect(labels).toEqual(onlyRed);
+    for (const x of labels) {
+      expect(['red', 'tsumoLoss', 'north']).toContain(x.key);
     }
   });
 
-  it('190-T2-3: 複数項目が変わったときの出力順が「赤→ツモ損→差分→共通役牌」に完全一致する', () => {
-    const rule: Rule = {
-      ...DEFAULT_RULE,
-      red: 2,
-      tsumoLoss: 'north-split',
+  it('190-T2-3: 全1,152通りの出力と順が完全一致する', () => {
+    const redLabels = { 0: '赤なし', 1: '赤2', 2: '赤4' } as const;
+    const lossLabels = { 'north-split': '北家折半', 'ron-split': 'ロン折半' };
+    const diffOff = {
       kuitan: false,
       roundedMangan: true,
       accumlatedYakuman: false,
       doubleWindFu: 2,
-      localYaku: true,
+      localYaku: true
+    } as const;
+    const yakumanOff = {
       multipleYakuman: false,
-      north: 'yakuhai'
-    };
-    expect(premiseRuleLabels(rule).map(x => x.label)).toEqual([
-      '赤4',
-      '北家分折半',
-      '喰い断なし',
-      '切り上げ満貫',
-      '数え役満なし',
-      '連風2符',
-      'ローカル役あり',
-      '多倍役満なし',
-      '共通役牌'
-    ]);
+      kokushi13DoubleYakuman: false,
+      suankoTankiDoubleYakuman: false,
+      daisushiDoubleYakuman: false,
+      pureChurenDoubleYakuman: false
+    } as const;
+    let count = 0;
+    for (const red of [0, 1, 2] as const) {
+      for (const tsumoLoss of ['loss', 'north-split', 'ron-split'] as const) {
+        for (const north of ['nukidora', 'yakuhai'] as const) {
+          for (let mask = 0; mask < 64; mask++) {
+            const rule: Rule = { ...DEFAULT_RULE, red, tsumoLoss, north };
+            const keys = Object.keys(diffOff) as (keyof typeof diffOff)[];
+            keys.forEach((k, i) => {
+              if (mask & (1 << i)) Object.assign(rule, { [k]: diffOff[k] });
+            });
+            if (mask & (1 << keys.length)) Object.assign(rule, yakumanOff);
+            const expected = [
+              redLabels[red],
+              ...(tsumoLoss === 'loss' ? [] : [lossLabels[tsumoLoss]]),
+              ...(north === 'yakuhai' ? ['共通役牌'] : [])
+            ];
+            expect(premiseRuleLabels(rule).map(x => x.label)).toEqual(expected);
+            count++;
+          }
+        }
+      }
+    }
+    expect(count).toBe(1152);
+
+    // 代表: 複数項目が変わったとき
+    expect(
+      premiseRuleLabels({
+        ...DEFAULT_RULE,
+        red: 2,
+        tsumoLoss: 'north-split',
+        kuitan: false,
+        roundedMangan: true,
+        accumlatedYakuman: false,
+        doubleWindFu: 2,
+        localYaku: true,
+        multipleYakuman: false,
+        north: 'yakuhai'
+      }).map(x => x.label)
+    ).toEqual(['赤4', '北家折半', '共通役牌']);
   });
 });
