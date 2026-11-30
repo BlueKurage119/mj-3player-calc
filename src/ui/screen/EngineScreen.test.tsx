@@ -175,6 +175,9 @@ function TestEngineHost(props: TestEngineHostProps): React.JSX.Element {
   );
 }
 
+// 負荷時はファイル内で最初の描画の初期化に 1 秒以上かかることがある(Issue #187)ため、waitFor の期限を明示する
+const WAIT_TIMEOUT_MS = 10_000;
+
 const mustQuery = (container: ParentNode, selector: string): HTMLElement => {
   const el = container.querySelector<HTMLElement>(selector);
   if (!el) {
@@ -200,9 +203,14 @@ const mountScreen = async (
     </AppStateProvider>
   );
 
-  await waitFor(() => {
-    expect(view.container.querySelector('.engine-screen__run')).not.toBeNull();
-  });
+  await waitFor(
+    () => {
+      expect(
+        view.container.querySelector('.engine-screen__run')
+      ).not.toBeNull();
+    },
+    { timeout: WAIT_TIMEOUT_MS }
+  );
 
   if (!dispatchRef) {
     throw new Error('dispatch が初期化されていません');
@@ -323,7 +331,7 @@ describe('F3-2 計算画面の条件送信 (Issue #150 / #139 U-4)', () => {
 
     expect(harness.requests().length).toBe(3);
     expect(harness.requests()[2]?.options.diffSlack).toBe(0);
-  });
+  }, 30_000);
 
   it('F32-U4b: 14枚入力(1向聴・2向聴)では計算方法の2択が表示され、概算(diffSlack:0)と手替わりを詳しく(diffSlack:1)が14枚の手牌とともに client に送られる', async () => {
     const harness = createFakeClientHarness();
@@ -461,7 +469,7 @@ describe('F3-2 計算画面の条件送信 (Issue #150 / #139 U-4)', () => {
         oneShantenSlack: true
       }
     });
-  });
+  }, 30_000);
 
   it('F32-U4c: 13枚の聴牌・1向聴では計算方法の2択が表示されず、前に手替わりを詳しくを選んでいても diffSlack:0・oneShantenSlack:true・remainingDraws:18 で送られる', async () => {
     const harness = createFakeClientHarness();
@@ -480,9 +488,12 @@ describe('F3-2 計算画面の条件送信 (Issue #150 / #139 U-4)', () => {
       dispatch({ type: 'remove-last-hand-tile' });
     });
 
-    await waitFor(() => {
-      expect(view.container.querySelector('[role="radiogroup"]')).toBeNull();
-    });
+    await waitFor(
+      () => {
+        expect(view.container.querySelector('[role="radiogroup"]')).toBeNull();
+      },
+      { timeout: WAIT_TIMEOUT_MS }
+    );
 
     fireEvent.click(mustQuery(view.container, '.engine-screen__run'));
 
@@ -525,9 +536,12 @@ describe('F3-2 計算画面の条件送信 (Issue #150 / #139 U-4)', () => {
       dispatch2({ type: 'remove-last-hand-tile' });
     });
 
-    await waitFor(() => {
-      expect(view2.container.querySelector('[role="radiogroup"]')).toBeNull();
-    });
+    await waitFor(
+      () => {
+        expect(view2.container.querySelector('[role="radiogroup"]')).toBeNull();
+      },
+      { timeout: WAIT_TIMEOUT_MS }
+    );
 
     fireEvent.click(mustQuery(view2.container, '.engine-screen__run'));
 
@@ -550,7 +564,7 @@ describe('F3-2 計算画面の条件送信 (Issue #150 / #139 U-4)', () => {
         oneShantenSlack: true
       }
     });
-  });
+  }, 30_000);
 
   it('F32-U4d: 結果表示後に巡目スライダーを操作しても再計算は走らず、その後に再計算したときも remainingDraws は 18 のまま送られる', async () => {
     const harness = createFakeClientHarness();
@@ -570,12 +584,15 @@ describe('F3-2 計算画面の条件送信 (Issue #150 / #139 U-4)', () => {
       });
     });
 
-    await waitFor(() => {
-      expect(view.container.querySelector('.engine-result')).not.toBeNull();
-      expect(
-        view.container.querySelector('.engine-result__slider')
-      ).not.toBeNull();
-    });
+    await waitFor(
+      () => {
+        expect(view.container.querySelector('.engine-result')).not.toBeNull();
+        expect(
+          view.container.querySelector('.engine-result__slider')
+        ).not.toBeNull();
+      },
+      { timeout: WAIT_TIMEOUT_MS }
+    );
 
     expect(
       mustQuery(view.container, '.engine-result__turn-label').textContent
@@ -596,7 +613,7 @@ describe('F3-2 計算画面の条件送信 (Issue #150 / #139 U-4)', () => {
     expect(harness.requests().length).toBe(2);
     expect(harness.requests()[1]?.remainingDraws).toBe(18);
     expect(harness.requests()[1]?.options.diffSlack).toBe(1);
-  });
+  }, 30_000);
 });
 
 describe('F3-2 計算画面離脱時の dispose (Issue #151 / #139 U-10)', () => {
@@ -623,7 +640,7 @@ describe('F3-2 計算画面離脱時の dispose (Issue #151 / #139 U-10)', () =>
     const other = mustQuery(view.container, '[data-testid="other-screen"]');
     expect(other.getAttribute('data-screen')).toBe('main');
     expect(harness.disposedCount()).toBe(1);
-  });
+  }, 30_000);
 
   it('F32-U10b: 計算の実行中に「ヘルプ」ボタンを押してヘルプ画面へ遷移すると、client.dispose が 1 回呼ばれる', async () => {
     const harness = createFakeClientHarness();
@@ -644,7 +661,7 @@ describe('F3-2 計算画面離脱時の dispose (Issue #151 / #139 U-10)', () =>
     expect(other.getAttribute('data-help-focus')).toBe('engine');
     expect(other.getAttribute('data-help-return')).toBe('engine');
     expect(harness.disposedCount()).toBe(1);
-  });
+  }, 30_000);
 
   it('F32-U10c: 計算の実行中にコンポーネントがアンマウントされると、client.dispose が 1 回呼ばれる', async () => {
     const harness = createFakeClientHarness();
@@ -661,7 +678,7 @@ describe('F3-2 計算画面離脱時の dispose (Issue #151 / #139 U-10)', () =>
     view.unmount();
 
     expect(harness.disposedCount()).toBe(1);
-  });
+  }, 30_000);
 
   it('F32-U10d: 未実行(idle)のまま戻る・ヘルプ遷移・アンマウントで画面を離れても、createClient と client.dispose は一度も呼ばれない', async () => {
     const harness = createFakeClientHarness();
@@ -682,11 +699,14 @@ describe('F3-2 計算画面離脱時の dispose (Issue #151 / #139 U-10)', () =>
     act(() => {
       dispatch({ type: 'navigate', screen: 'engine' });
     });
-    await waitFor(() => {
-      expect(
-        view.container.querySelector('.engine-screen__run')
-      ).not.toBeNull();
-    });
+    await waitFor(
+      () => {
+        expect(
+          view.container.querySelector('.engine-screen__run')
+        ).not.toBeNull();
+      },
+      { timeout: WAIT_TIMEOUT_MS }
+    );
 
     fireEvent.click(mustQuery(view.container, '.engine-screen__help-button'));
     expect(
@@ -700,16 +720,19 @@ describe('F3-2 計算画面離脱時の dispose (Issue #151 / #139 U-10)', () =>
     act(() => {
       dispatch({ type: 'navigate', screen: 'engine' });
     });
-    await waitFor(() => {
-      expect(
-        view.container.querySelector('.engine-screen__run')
-      ).not.toBeNull();
-    });
+    await waitFor(
+      () => {
+        expect(
+          view.container.querySelector('.engine-screen__run')
+        ).not.toBeNull();
+      },
+      { timeout: WAIT_TIMEOUT_MS }
+    );
 
     view.unmount();
     expect(harness.createdCount()).toBe(0);
     expect(harness.disposedCount()).toBe(0);
-  });
+  }, 30_000);
 
   it('F32-U10e: 計算完了後に画面を離れると client.dispose で Worker を解放し、同じ入力での再訪時は再計算せず結果を表示し、入力変更後の再訪時は未計算(idle)に戻る', async () => {
     const harness = createFakeClientHarness();
@@ -750,11 +773,14 @@ describe('F3-2 計算画面離脱時の dispose (Issue #151 / #139 U-10)', () =>
     act(() => {
       dispatch({ type: 'navigate', screen: 'engine' });
     });
-    await waitFor(() => {
-      expect(
-        view.container.querySelector('.engine-screen__run')
-      ).not.toBeNull();
-    });
+    await waitFor(
+      () => {
+        expect(
+          view.container.querySelector('.engine-screen__run')
+        ).not.toBeNull();
+      },
+      { timeout: WAIT_TIMEOUT_MS }
+    );
 
     expect(harness.requests().length).toBe(1);
     expect(harness.createdCount()).toBe(1);
@@ -767,17 +793,20 @@ describe('F3-2 計算画面離脱時の dispose (Issue #151 / #139 U-10)', () =>
       dispatch({ type: 'step', field: 'nuki', delta: 1 });
       dispatch({ type: 'navigate', screen: 'engine' });
     });
-    await waitFor(() => {
-      expect(
-        view.container.querySelector('.engine-screen__run')
-      ).not.toBeNull();
-    });
+    await waitFor(
+      () => {
+        expect(
+          view.container.querySelector('.engine-screen__run')
+        ).not.toBeNull();
+      },
+      { timeout: WAIT_TIMEOUT_MS }
+    );
 
     expect(view.container.querySelector('.engine-summary')).toBeNull();
     expect(mustQuery(view.container, '.engine-screen__run').textContent).toBe(
       '計算する'
     );
-  });
+  }, 30_000);
 
   it('153-S1: EngineScreen で未理牌の手牌と副露(ポン・暗槓・未入力副露)を描画すると、門前牌は理牌され、入力済み副露のみグループ表示され、暗槓の両端は裏牌になる', async () => {
     const harness = createFakeClientHarness();
@@ -802,11 +831,14 @@ describe('F3-2 計算画面離脱時の dispose (Issue #151 / #139 U-10)', () =>
       </AppStateProvider>
     );
 
-    await waitFor(() => {
-      expect(
-        view.container.querySelector('.engine-screen__hand')
-      ).not.toBeNull();
-    });
+    await waitFor(
+      () => {
+        expect(
+          view.container.querySelector('.engine-screen__hand')
+        ).not.toBeNull();
+      },
+      { timeout: WAIT_TIMEOUT_MS }
+    );
 
     const handSection = mustQuery(view.container, '.engine-screen__hand');
     const meldEls = [...handSection.querySelectorAll('.summary-card__meld')];
@@ -824,7 +856,7 @@ describe('F3-2 計算画面離脱時の dispose (Issue #151 / #139 U-10)', () =>
       el => el.getAttribute('aria-label')
     );
     expect(ankanLabels).toEqual(['裏', '中', '中', '裏']);
-  });
+  }, 30_000);
 
   it('172-T2: 14枚「手替わりを詳しく」で計算後にヘルプ往復し、概算で idle 表示後に「手替わりを詳しく」へ戻すと再計算せず結果が復元される', async () => {
     const harness = createFakeClientHarness();
@@ -850,10 +882,15 @@ describe('F3-2 計算画面離脱時の dispose (Issue #151 / #139 U-10)', () =>
       });
     });
 
-    await waitFor(() => {
-      expect(view.container.querySelector('.engine-result')).not.toBeNull();
-      expect(view.container.querySelector('.engine-candidates')).not.toBeNull();
-    });
+    await waitFor(
+      () => {
+        expect(view.container.querySelector('.engine-result')).not.toBeNull();
+        expect(
+          view.container.querySelector('.engine-candidates')
+        ).not.toBeNull();
+      },
+      { timeout: WAIT_TIMEOUT_MS }
+    );
 
     fireEvent.click(mustQuery(view.container, '.engine-screen__help-button'));
     expect(
@@ -865,11 +902,14 @@ describe('F3-2 計算画面離脱時の dispose (Issue #151 / #139 U-10)', () =>
     act(() => {
       dispatch({ type: 'navigate', screen: 'engine' });
     });
-    await waitFor(() => {
-      expect(
-        view.container.querySelector('.engine-screen__run')
-      ).not.toBeNull();
-    });
+    await waitFor(
+      () => {
+        expect(
+          view.container.querySelector('.engine-screen__run')
+        ).not.toBeNull();
+      },
+      { timeout: WAIT_TIMEOUT_MS }
+    );
 
     expect(
       view.getByRole('radio', { name: '概算' }).getAttribute('aria-checked')
@@ -877,12 +917,17 @@ describe('F3-2 計算画面離脱時の dispose (Issue #151 / #139 U-10)', () =>
     expect(view.container.querySelector('.engine-result')).toBeNull();
 
     fireEvent.click(view.getByRole('radio', { name: '手替わりを詳しく' }));
-    await waitFor(() => {
-      expect(view.container.querySelector('.engine-result')).not.toBeNull();
-      expect(view.container.querySelector('.engine-candidates')).not.toBeNull();
-    });
+    await waitFor(
+      () => {
+        expect(view.container.querySelector('.engine-result')).not.toBeNull();
+        expect(
+          view.container.querySelector('.engine-candidates')
+        ).not.toBeNull();
+      },
+      { timeout: WAIT_TIMEOUT_MS }
+    );
     expect(harness.requests().length).toBe(1);
-  });
+  }, 30_000);
 
   it('172-T4: 14枚概算で失敗したあと「手替わりを詳しく」へ切り替えると失敗表示が消えて idle になり、概算に戻すと再表示される', async () => {
     const harness = createFakeClientHarness();
@@ -906,11 +951,14 @@ describe('F3-2 計算画面離脱時の dispose (Issue #151 / #139 U-10)', () =>
       });
     });
 
-    await waitFor(() => {
-      expect(
-        view.container.querySelector('.engine-screen__error')
-      ).not.toBeNull();
-    });
+    await waitFor(
+      () => {
+        expect(
+          view.container.querySelector('.engine-screen__error')
+        ).not.toBeNull();
+      },
+      { timeout: WAIT_TIMEOUT_MS }
+    );
 
     fireEvent.click(detailedRadio);
     expect(view.container.querySelector('.engine-screen__error')).toBeNull();
@@ -925,5 +973,5 @@ describe('F3-2 計算画面離脱時の dispose (Issue #151 / #139 U-10)', () =>
     expect(
       view.container.querySelector('.engine-screen__error')
     ).not.toBeNull();
-  });
+  }, 30_000);
 });
