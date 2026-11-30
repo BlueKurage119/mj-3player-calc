@@ -310,7 +310,7 @@ describe('ヘッダー下端部の仕上げ改善 (Issue #142)', () => {
               table: { round: 'east', seat: 'east', continue: 0, deposit: 0 },
               dora: [],
               nuki: 0,
-              nukiEnabled: true
+              rule: defaultRule
             }}
             available={true}
             methodChoice={true}

@@ -517,3 +517,66 @@
 .turn-chart__legend {
   --tile-width: 1rem;
 }
+
+/* Issue 190: 受け入れ・向聴・ルールの表示 */
+
+.engine-acceptance {
+  padding: 0.75rem;
+  background-color: var(--md-sys-color-surface-container);
+  border-radius: var(--md-sys-shape-corner-medium);
+}
+
+/* 1列目(6.5rem)の中に収める。文字があふれたときに __info の scrollWidth > clientWidth で検知できるようにする */
+.engine-candidates__tile {
+  min-width: 0;
+}
+
+.engine-candidates__info {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.engine-candidates__acceptance {
+  font-family: var(--md-sys-typescale-label-small-font);
+  font-size: var(--md-sys-typescale-label-small-size);
+  line-height: var(--md-sys-typescale-label-small-line-height);
+  white-space: nowrap;
+  color: inherit;
+}
+
+.engine-candidates__shanten {
+  font-family: var(--md-sys-typescale-label-medium-font);
+  font-size: var(--md-sys-typescale-label-medium-size);
+  line-height: var(--md-sys-typescale-label-medium-line-height);
+  font-weight: var(--md-sys-typescale-label-medium-weight);
+  color: var(--md-sys-color-on-surface-variant);
+  padding-inline-start: 0.5rem;
+}
+
+.engine-premise .summary-card__status {
+  align-items: flex-start;
+}
+
+.engine-premise .summary-card__winds {
+  flex: none;
+}
+
+.engine-premise .summary-card__counters {
+  flex: 1 1 0;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 0.25rem;
+}
+
+.engine-premise__rule {
+  white-space: nowrap;
+}
+
+.engine-card[data-stuck="true"] .engine-premise__rule[data-keep-stuck="false"] {
+  display: none;
+}

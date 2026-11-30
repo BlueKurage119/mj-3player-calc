@@ -71,7 +71,8 @@ const sampleCandidate: CandidateStat = {
       win: draw / 100,
       ev: draw * 100
     };
-  })
+  }),
+  acceptance: []
 };
 
 interface PendingCall {
@@ -1047,5 +1048,28 @@ describe('完了チェック演出の画面結合 (Issue #162)', () => {
     } finally {
       spy.mockRestore();
     }
+  }, 30_000);
+});
+
+describe('計算前提へのルール反映 (Issue 190)', () => {
+  it('190-T4-1: EngineScreen から EnginePremise に rule が渡り、共通役牌設定で「共通役牌」が表示される', async () => {
+    const harness = createFakeClientHarness();
+    const { view } = await mountScreen(
+      [
+        { type: 'add-hand-tiles', tiles: HAND_13_2SHANTEN },
+        {
+          type: 'set-rule',
+          rule: { ...createDefaultRule(), north: 'yakuhai' }
+        }
+      ],
+      harness
+    );
+
+    const premise = mustQuery(view.container, '.engine-premise');
+    const ruleTexts = [
+      ...premise.querySelectorAll('.engine-premise__rule')
+    ].map(el => el.textContent);
+    expect(ruleTexts).toEqual(['赤2', '共通役牌']);
+    expect(premise.querySelector('[aria-label^="抜き北"]')).toBeNull();
   }, 30_000);
 });

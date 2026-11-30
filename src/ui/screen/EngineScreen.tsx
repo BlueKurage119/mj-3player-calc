@@ -14,7 +14,7 @@ import { visibleRunState } from '../engine/engine-run';
 import { useEngineRun } from '../engine/use-engine-run';
 import { classifyResult } from '../result/classify';
 import { engineHandSize, engineStartShanten } from '../result/engine-entry';
-import { isNukiEnabled, useAppDispatch, useAppState } from '../state';
+import { useAppDispatch, useAppState } from '../state';
 import { meldTiles } from './MeldArea';
 import './main-screen.css';
 
@@ -72,7 +72,7 @@ export function EngineScreen({
         table: app.table,
         dora: app.input.dora,
         nuki: app.input.nuki,
-        nukiEnabled: isNukiEnabled(app.rule)
+        rule: app.rule
       }}
       available={available}
       methodChoice={methodChoice}

@@ -18,6 +18,7 @@ import {
   type RedBaseline,
   buildValuesTable
 } from './evaluate';
+import { ACCEPTANCE_POLICY, acceptanceOf } from './acceptance';
 import type {
   CandidateStat,
   EngineRequest,
@@ -120,6 +121,8 @@ export interface EngineComputeMeta {
   denseCells: number;
   /** 探索ごとの内訳 */
   searches: { stateCount: number; tempaiCount: number; sRef: number }[];
+  /** 全候補の受け入れ計算にかかった ms の合計(Issue 190) */
+  acceptanceMs: number;
 }
 
 /**
@@ -283,8 +286,11 @@ export function computeEngine(
       searchCount: 0,
       solveCount: 0,
       denseCells: 0,
-      searches: []
+      searches: [],
+      acceptanceMs: 0
     };
+    const shantenOf = (c: TileCounts): number =>
+      calc_shanten_sanma(Uint8Array.from(c), meldsM);
 
     for (const [sRef, group] of searchGroups) {
       const handsFlat = new Uint8Array(group.length * 34);
@@ -360,13 +366,25 @@ export function computeEngine(
               ev: solvedFlat[tb + 2] ?? 0
             });
           }
+          const accStart = performance.now();
+          const acceptance = acceptanceOf({
+            counts: cand.counts,
+            shanten: cand.shanten,
+            u0,
+            availableRed: redBase.availableRed,
+            nukiMode,
+            policy: ACCEPTANCE_POLICY,
+            shantenOf
+          });
+          meta.acceptanceMs += performance.now() - accStart;
           statsByCandIdx[cand.index] = {
             discard: cand.discard,
             shanten: cand.shanten,
             tenpai: solvedFlat[base] ?? 0,
             win: solvedFlat[base + 1] ?? 0,
             ev: solvedFlat[base + 2] ?? 0,
-            perTurn
+            perTurn,
+            acceptance
           };
         }
       } finally {

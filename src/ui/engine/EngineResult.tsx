@@ -2,6 +2,7 @@ import type React from 'react';
 import type { Tile as CoreTile } from '../../core/tile';
 import type { CandidateStat } from '../../engine/types';
 import { Slider } from '../md';
+import { ShantenBody, TempaiBody, summarizeAcceptance } from '../result/slots';
 import { Tile } from '../tile';
 import { TurnChart } from './TurnChart';
 import {
@@ -18,6 +19,7 @@ import {
   toCandidateSeries,
   toRateSeries
 } from './chart-series';
+import '../result/result.css';
 import './engine.css';
 
 export interface EngineResultProps {
@@ -77,6 +79,9 @@ export function EngineSummary({
   );
 }
 
+const shantenLabel = (shanten: number): string =>
+  shanten === 0 ? '聴牌' : `${shanten}向聴`;
+
 /** 14枚入力: 打牌候補ごとの行。列ヘッダー(和了率・聴牌率・期待値)のタップで、その列の降順に並べ替える */
 export function EngineCandidates({
   candidates,
@@ -88,10 +93,14 @@ export function EngineCandidates({
   'candidates' | 'displayTurn' | 'rankMetric' | 'onRankMetricChange'
 >): React.JSX.Element {
   const ranked = rankCandidates(candidates, displayTurn, rankMetric);
+  const minShanten =
+    candidates.length > 0 ? Math.min(...candidates.map(c => c.shanten)) : 0;
   return (
     <div className="engine-candidates">
       <div className="engine-candidates__header">
-        <span aria-hidden="true" />
+        <span className="engine-candidates__shanten">
+          {shantenLabel(minShanten)}
+        </span>
         {RANK_METRICS.map(m => (
           <button
             key={m.value}
@@ -109,6 +118,8 @@ export function EngineCandidates({
           const line = CANDIDATE_LINE_STYLES[rank];
           const s = statAt(candidate, displayTurn);
           const discard: CoreTile | null = candidate.discard;
+          const back = isShantenBack(candidate, candidates);
+          const { kinds, total } = summarizeAcceptance(candidate.acceptance);
           return (
             <li key={index}>
               <div
@@ -133,9 +144,17 @@ export function EngineCandidates({
                     }
                   />
                   {discard ? <Tile tile={discard} /> : null}
-                  {isShantenBack(candidate, candidates) ? (
-                    <span className="engine-candidates__chip">向聴戻し</span>
-                  ) : null}
+                  <span
+                    className="engine-candidates__info"
+                    data-back={back ? 'true' : 'false'}
+                  >
+                    {back ? (
+                      <span className="engine-candidates__chip">向聴戻し</span>
+                    ) : null}
+                    <span className="engine-candidates__acceptance tabular-nums">
+                      {kinds}種 {total}枚
+                    </span>
+                  </span>
                 </span>
                 <span className="engine-candidates__value tabular-nums">
                   {formatPercent(s.win)}
@@ -233,7 +252,19 @@ export function EngineResult(props: EngineResultProps): React.JSX.Element {
           onRankMetricChange={onRankMetricChange}
         />
       ) : current ? (
-        <EngineSummary candidate={current} displayTurn={displayTurn} />
+        <>
+          <EngineSummary candidate={current} displayTurn={displayTurn} />
+          <div className="engine-acceptance">
+            {current.shanten === 0 ? (
+              <TempaiBody tileAvailabilities={current.acceptance} />
+            ) : (
+              <ShantenBody
+                shanten={current.shanten}
+                tileAvailabilities={current.acceptance}
+              />
+            )}
+          </div>
+        </>
       ) : null}
     </div>
   );

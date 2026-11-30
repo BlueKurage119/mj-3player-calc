@@ -2,7 +2,7 @@ import type { Input } from '../core/input';
 import type { ScoredHora } from '../core/result';
 import type { Rule } from '../core/rule';
 import type { Table } from '../core/table';
-import type { Tile } from '../core/tile';
+import type { Tile, TileAvailability } from '../core/tile';
 
 export const DEFAULT_REMAINING_DRAWS = 18;
 
@@ -62,6 +62,11 @@ export interface CandidateStat {
   ev: number;
   /** 長さ remainingDraws。perTurn[k−1] は残り k 回の値(k=remainingDraws の行は要約と同じ値) */
   perTurn: TurnStat[];
+  /**
+   * 受け入れ(Issue 190)。山に残る枚数が1枚以上の牌だけ。牌の添字の昇順で、五は非赤 → 赤の順
+   * (赤と非赤は別の要素)。種類数・合計は UI で summarizeAcceptance が数える
+   */
+  acceptance: TileAvailability[];
 }
 
 export type EngineResponse =

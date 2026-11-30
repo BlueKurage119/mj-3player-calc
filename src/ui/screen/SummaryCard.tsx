@@ -20,12 +20,15 @@ export interface SummaryStatusRowProps {
   nuki?: number | undefined;
   /** false のとき積み棒・供託のピルを出さない(既定 true) */
   showCounters?: boolean | undefined;
+  /** 積み棒・供託の後、北のピルの前に並べる要素(Issue 190) */
+  extra?: React.ReactNode | undefined;
 }
 
 export function SummaryStatusRow({
   table,
   nuki,
-  showCounters = true
+  showCounters = true,
+  extra
 }: SummaryStatusRowProps): React.JSX.Element {
   return (
     <div
@@ -58,6 +61,7 @@ export function SummaryStatusRow({
             </span>
           </>
         ) : null}
+        {extra}
         {nuki === undefined ? null : (
           <span
             className="summary-card__pill"
