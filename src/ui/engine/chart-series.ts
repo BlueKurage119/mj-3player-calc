@@ -31,7 +31,7 @@ export const RANK_METRICS: readonly { value: RankMetric; label: string }[] = [
 
 export const DEFAULT_RANK_METRIC: RankMetric = 'ev';
 
-/** 巡目 i の値(累積) */
+/** 巡目 i の値(残り 18−i 回で期待値最大の方針をとった値) */
 export interface TurnValue {
   /** 1〜18 */
   turn: number;
@@ -43,8 +43,9 @@ export interface TurnValue {
 }
 
 /**
- * 巡目 i(1〜18)の値。巡目 i は「いまの手牌から残りツモ 18−i 回」の累積値(1巡目が最大、18巡目は残り0回)。
- * エンジンの perTurn[k] は draw=k+1 回までの累積なので、巡目 i は draw=18−i、つまり perTurn[17−i]
+ * 巡目 i(1〜18)の値。巡目 i は「いまの手牌から残りツモ 18−i 回で期待値最大の方針をとった値」
+ * (期待値は1巡目が最大で、巡目が進んでも増えない。和了率・聴牌率は巡目で上下しうる。18巡目は残り0回)。
+ * エンジンの perTurn[k] は残り k+1 回の値なので、巡目 i は draw=18−i、つまり perTurn[17−i]
  * (i=1 → perTurn[16]、i=17 → perTurn[0])。
  * 残り0回(i=18)はエンジンが返さないので画面側で補う: 和了率 0・期待値 0、
  * 聴牌率はその候補の打牌後の13枚が聴牌(向聴0)なら 1、そうでなければ 0。範囲外の i は端に丸める

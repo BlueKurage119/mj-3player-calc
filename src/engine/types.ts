@@ -45,7 +45,7 @@ export interface EngineRequest {
 }
 
 export interface TurnStat {
-  /** 1始まり。i回目のツモまでの累積 */
+  /** 1始まり。残りのツモ回数(この回数で期待値最大の方針をとったときの値) */
   draw: number;
   tenpai: number;
   win: number;
@@ -60,6 +60,7 @@ export interface CandidateStat {
   tenpai: number;
   win: number;
   ev: number;
+  /** 長さ remainingDraws。perTurn[k−1] は残り k 回の値(k=remainingDraws の行は要約と同じ値) */
   perTurn: TurnStat[];
 }
 

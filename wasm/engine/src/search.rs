@@ -37,7 +37,7 @@ pub struct StateNode {
     pub trans_len: u16,
 }
 
-/// DP 状態（後退 DP と前進計算のテーブルを保持し、`policy_discard` に備える）
+/// DP 状態（後退 DP のテーブルを保持し、`policy_discard` に備える）
 #[derive(Clone, Debug, Default)]
 pub struct SolvedTables {
     /// dp[t][state_id * e_count + e] = (tenpai, win, ev)

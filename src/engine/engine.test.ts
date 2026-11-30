@@ -18,7 +18,11 @@ import {
   tileToCountsIndex,
   tilesToCounts
 } from '../core/tile';
-import { BENCH_HANDS, parseTiles } from '../../bench/engine/hands';
+import {
+  BENCH_HANDS,
+  BENCH_HANDS_14,
+  parseTiles
+} from '../../bench/engine/hands';
 import { RULE_PRESETS } from '../core/rule-preset';
 import { computeEngine, redBaselineOf } from './compute';
 import { evaluateTempaiForm } from './evaluate';
@@ -88,7 +92,7 @@ const must = <T>(v: T | null | undefined, label = 'value'): T => {
   return v;
 };
 
-/** A-6: 巡目別の表の不変条件を検査する */
+/** A-6: 巡目別の表の不変条件を検査する(#167 改訂: ev 単調非減少・確率の上下限・要約との一致) */
 const assertPerTurnValid = (res: EngineResponse, remainingDraws: number) => {
   expect(res.type).toBe('ok');
   if (res.type !== 'ok') return;
@@ -98,11 +102,13 @@ const assertPerTurnValid = (res: EngineResponse, remainingDraws: number) => {
     for (let i = 0; i < remainingDraws; i++) {
       const row = must(c.perTurn[i], 'perTurn row');
       expect(row.draw).toBe(i + 1);
+      expect(row.win).toBeGreaterThanOrEqual(-1e-12);
+      expect(row.win).toBeLessThanOrEqual(row.tenpai + 1e-12);
+      expect(row.tenpai).toBeLessThanOrEqual(1 + 1e-12);
+      expect(row.ev).toBeGreaterThanOrEqual(-1e-9);
       if (i > 0) {
         const prev = must(c.perTurn[i - 1], 'prev perTurn row');
-        expect(row.tenpai).toBeGreaterThanOrEqual(prev.tenpai - 1e-12);
-        expect(row.win).toBeGreaterThanOrEqual(prev.win - 1e-12);
-        expect(row.ev).toBeGreaterThanOrEqual(prev.ev - 1e-12);
+        expect(row.ev).toBeGreaterThanOrEqual(prev.ev - 1e-9);
       }
     }
     const last = must(c.perTurn[remainingDraws - 1], 'last perTurn');
@@ -1553,5 +1559,206 @@ describe('F3-1 計算エンジン (Issue #138)', () => {
         expect(row.tenpai).toBeCloseTo(1, 12);
       }
     });
+  });
+
+  describe('D. 残り回数ごとの最適値 (Issue #167)', () => {
+    const discardKeyOf = (d: Tile | null): string => {
+      if (!d) return 'null';
+      const red =
+        (d.type === 'p' || d.type === 's') && d.n === 5 && d.red ? 'r' : '';
+      return `${tileToCountsIndex(d)}${red}`;
+    };
+
+    const assertPerTurnEqualsSummary = (
+      input: Input,
+      rule: Rule,
+      options: EngineOptions
+    ) => {
+      const res18 = computeEngine({
+        id: 16700,
+        table: southTable,
+        input,
+        rule,
+        remainingDraws: 18,
+        options
+      });
+      assertPerTurnValid(res18, 18);
+      if (res18.type !== 'ok') throw new Error('unexpected non-ok (T=18)');
+
+      for (const k of [1, 2, 9, 17, 18]) {
+        const resK =
+          k === 18
+            ? res18
+            : computeEngine({
+                id: 16700 + k,
+                table: southTable,
+                input,
+                rule,
+                remainingDraws: k,
+                options
+              });
+        if (resK.type !== 'ok') throw new Error(`unexpected non-ok (T=${k})`);
+        expect(resK.candidates).toHaveLength(res18.candidates.length);
+
+        const byDiscard = new Map(
+          resK.candidates.map(c => [discardKeyOf(c.discard), c])
+        );
+        for (const c18 of res18.candidates) {
+          const ck = must(byDiscard.get(discardKeyOf(c18.discard)), 'cand k');
+          const pt = must(c18.perTurn[k - 1], `perTurn[${k - 1}]`);
+          expect(Math.abs(pt.tenpai - ck.tenpai)).toBeLessThan(1e-12);
+          expect(Math.abs(pt.win - ck.win)).toBeLessThan(1e-12);
+          expect(Math.abs(pt.ev - ck.ev)).toBeLessThan(1e-9);
+        }
+      }
+    };
+
+    const benchSpecToInput = (spec: (typeof BENCH_HANDS)[number]): Input => ({
+      hand: parseTiles(spec.handStr),
+      melds: spec.melds,
+      dora: spec.doraStr.flatMap(parseTiles),
+      nuki: spec.nuki
+    });
+
+    it('167-E2: perTurn[k−1] は remainingDraws=k の要約と一致する(1111m1111224p66s・概算)', () => {
+      const input: Input = {
+        hand: parseHand('1111m1111224p66s'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      };
+      assertPerTurnEqualsSummary(input, DEFAULT_RULE, {
+        tegawari: true,
+        backtrack: true,
+        diffSlack: 0,
+        oneShantenSlack: true
+      });
+    }, 30000);
+
+    it('167-E2: perTurn[k−1] は remainingDraws=k の要約と一致する(C-03・概算)', () => {
+      const c03 = must(
+        BENCH_HANDS_14.find(h => h.id === 'C-03'),
+        'C-03'
+      );
+      assertPerTurnEqualsSummary(benchSpecToInput(c03), DEFAULT_RULE, {
+        tegawari: true,
+        backtrack: true,
+        diffSlack: 0,
+        oneShantenSlack: true
+      });
+    }, 60000);
+
+    it('167-E2: perTurn[k−1] は remainingDraws=k の要約と一致する(S2-07・概算)', () => {
+      const s207 = must(
+        BENCH_HANDS.find(h => h.id === 'S2-07'),
+        'S2-07'
+      );
+      assertPerTurnEqualsSummary(benchSpecToInput(s207), DEFAULT_RULE, {
+        tegawari: true,
+        backtrack: true,
+        diffSlack: 0,
+        oneShantenSlack: true
+      });
+    }, 30000);
+
+    it('167-E2: perTurn[k−1] は remainingDraws=k の要約と一致する(S2-07・詳しく)', () => {
+      const s207 = must(
+        BENCH_HANDS.find(h => h.id === 'S2-07'),
+        'S2-07'
+      );
+      assertPerTurnEqualsSummary(benchSpecToInput(s207), DEFAULT_RULE, {
+        tegawari: true,
+        backtrack: true,
+        diffSlack: 1,
+        oneShantenSlack: true
+      });
+    }, 60000);
+
+    it('167-E2: perTurn[k−1] は remainingDraws=k の要約と一致する(S1-10・抜きドラ概算)', () => {
+      const s110 = must(
+        BENCH_HANDS.find(h => h.id === 'S1-10'),
+        'S1-10'
+      );
+      const nukiRule: Rule = { ...DEFAULT_RULE, north: 'nukidora' };
+      assertPerTurnEqualsSummary(benchSpecToInput(s110), nukiRule, {
+        tegawari: true,
+        backtrack: true,
+        diffSlack: 0,
+        oneShantenSlack: true
+      });
+    }, 30000);
+
+    it('167-E4: 残り回数ごとの最適値で候補の順位が入れ替わる(C-03・巡目 11)', () => {
+      // C-03 (概算, DEFAULT_RULE, southTable) の巡目 11 (残り k=7 回):
+      // 旧定義の ev 実測(main 5d37986): 3s切り = 279.4876, 5s(非赤)切り = 384.9847 (B が +105.4971 点上)
+      // 新定義の ev 実測: 3s切り = 537.9966, 5s(非赤)切り = 435.5078 (A が +102.4889 点上)
+      const c03 = must(
+        BENCH_HANDS_14.find(h => h.id === 'C-03'),
+        'C-03'
+      );
+      const input = benchSpecToInput(c03);
+      const opts: EngineOptions = {
+        tegawari: true,
+        backtrack: true,
+        diffSlack: 0,
+        oneShantenSlack: true
+      };
+      const k = 7;
+
+      const res18 = computeEngine({
+        id: 16740,
+        table: southTable,
+        input,
+        rule: DEFAULT_RULE,
+        remainingDraws: 18,
+        options: opts
+      });
+      assertPerTurnValid(res18, 18);
+      if (res18.type !== 'ok') throw new Error('unexpected non-ok (T=18)');
+
+      const resK = computeEngine({
+        id: 16741,
+        table: southTable,
+        input,
+        rule: DEFAULT_RULE,
+        remainingDraws: k,
+        options: opts
+      });
+      if (resK.type !== 'ok') throw new Error('unexpected non-ok (T=7)');
+
+      const keyA = discardKeyOf({ type: 's', n: 3 });
+      const keyB = discardKeyOf({ type: 's', n: 5, red: false });
+      const candA18 = must(
+        res18.candidates.find(c => discardKeyOf(c.discard) === keyA),
+        'candA 18'
+      );
+      const candB18 = must(
+        res18.candidates.find(c => discardKeyOf(c.discard) === keyB),
+        'candB 18'
+      );
+      const ptA = must(candA18.perTurn[k - 1], 'ptA');
+      const ptB = must(candB18.perTurn[k - 1], 'ptB');
+
+      // (i) 新定義で A の ev が B より 1 点以上大きい
+      expect(ptA.ev - ptB.ev).toBeGreaterThanOrEqual(1);
+
+      // (ii) 両候補の perTurn[k-1] が remainingDraws=k の要約と一致する
+      const candAK = must(
+        resK.candidates.find(c => discardKeyOf(c.discard) === keyA),
+        'candA k'
+      );
+      const candBK = must(
+        resK.candidates.find(c => discardKeyOf(c.discard) === keyB),
+        'candB k'
+      );
+      for (const [pt, ck] of [
+        [ptA, candAK],
+        [ptB, candBK]
+      ] as const) {
+        expect(Math.abs(pt.tenpai - ck.tenpai)).toBeLessThan(1e-12);
+        expect(Math.abs(pt.win - ck.win)).toBeLessThan(1e-12);
+        expect(Math.abs(pt.ev - ck.ev)).toBeLessThan(1e-9);
+      }
+    }, 30000);
   });
 });
