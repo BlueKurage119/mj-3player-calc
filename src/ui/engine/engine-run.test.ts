@@ -383,3 +383,254 @@ describe('visibleRunState', () => {
     });
   });
 });
+
+describe('完了チェック状態 checking (Issue #162)', () => {
+  it('162-R1: 待ち時間 4999ms は done になり、5000ms 以上で checking(waitedMs) になり、キャッシュはどちらも done になる', async () => {
+    let clock = 1000;
+    const cache1 = createEngineCache();
+    const f1 = fakeClient();
+    const r1 = createEngineRunner({
+      createClient: () => f1.client,
+      cache: cache1,
+      now: () => clock
+    });
+    r1.run(req(1), 'k1');
+    clock = 5999; // 経過 4999ms
+    f1.calls[0]?.resolve({
+      id: 1,
+      type: 'ok',
+      candidates: [cand(0.4)],
+      elapsedMs: 12
+    });
+    await flush();
+    expect(r1.getState()).toEqual({
+      status: 'done',
+      candidates: [cand(0.4)],
+      elapsedMs: 12,
+      key: 'k1'
+    });
+    expect(cache1.get('k1')).toEqual({
+      status: 'done',
+      candidates: [cand(0.4)],
+      elapsedMs: 12,
+      key: 'k1'
+    });
+
+    clock = 2000;
+    const cache2 = createEngineCache();
+    const f2 = fakeClient();
+    const r2 = createEngineRunner({
+      createClient: () => f2.client,
+      cache: cache2,
+      now: () => clock
+    });
+    r2.run(req(2), 'k2');
+    clock = 7000; // 経過 5000ms
+    f2.calls[0]?.resolve({
+      id: 2,
+      type: 'ok',
+      candidates: [cand(0.6)],
+      elapsedMs: 34
+    });
+    await flush();
+    expect(r2.getState()).toEqual({
+      status: 'checking',
+      candidates: [cand(0.6)],
+      elapsedMs: 34,
+      key: 'k2',
+      waitedMs: 5000
+    });
+    expect(cache2.get('k2')).toEqual({
+      status: 'done',
+      candidates: [cand(0.6)],
+      elapsedMs: 34,
+      key: 'k2'
+    });
+  });
+
+  it('162-R2: finishCheck は checking のみ done に進め waitedMs を落とし、cancel は checking を変えない', async () => {
+    let clock = 0;
+    const f = fakeClient();
+    const runner = createEngineRunner({
+      createClient: () => f.client,
+      cache: createEngineCache(),
+      now: () => clock
+    });
+
+    // idle で finishCheck は何もしない
+    const listener = vi.fn();
+    runner.subscribe(listener);
+    runner.finishCheck();
+    expect(runner.getState()).toEqual({ status: 'idle' });
+    expect(listener).not.toHaveBeenCalled();
+
+    // running で finishCheck は何もしない
+    runner.run(req(1), 'k1');
+    const runningSnap = runner.getState();
+    listener.mockClear();
+    runner.finishCheck();
+    expect(runner.getState()).toBe(runningSnap);
+    expect(listener).not.toHaveBeenCalled();
+
+    // checking に遷移させる
+    clock = 5200;
+    f.calls[0]?.resolve({
+      id: 1,
+      type: 'ok',
+      candidates: [cand(0.5)],
+      elapsedMs: 42
+    });
+    await flush();
+    expect(runner.getState().status).toBe('checking');
+
+    // checking で cancel は何もしない
+    listener.mockClear();
+    runner.cancel();
+    expect(runner.getState().status).toBe('checking');
+    expect(listener).not.toHaveBeenCalled();
+
+    // checking で finishCheck -> done(waitedMs なし)
+    runner.finishCheck();
+    const doneState = runner.getState();
+    expect(doneState).toEqual({
+      status: 'done',
+      candidates: [cand(0.5)],
+      elapsedMs: 42,
+      key: 'k1'
+    });
+    expect('waitedMs' in doneState).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    // done で finishCheck は何もしない
+    listener.mockClear();
+    runner.finishCheck();
+    expect(runner.getState()).toBe(doneState);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('162-R3: checking 中の restore・run・dispose の状態遷移', async () => {
+    const startChecking = async () => {
+      let clock = 0;
+      const cache = createEngineCache();
+      const f = fakeClient();
+      const runner = createEngineRunner({
+        createClient: () => f.client,
+        cache,
+        now: () => clock
+      });
+      runner.run(req(1), 'k1');
+      clock = 6000;
+      f.calls[0]?.resolve({
+        id: 1,
+        type: 'ok',
+        candidates: [cand(0.7)],
+        elapsedMs: 50
+      });
+      await flush();
+      return { runner, f, cache };
+    };
+
+    // (a) restore(同じkey) は checking のまま、restore(別key) は1回通知で done になり元keyに戻しても checking に戻らない
+    const { runner: r1 } = await startChecking();
+    const l1 = vi.fn();
+    r1.subscribe(l1);
+    r1.restore('k1');
+    expect(r1.getState().status).toBe('checking');
+    expect(l1).not.toHaveBeenCalled();
+
+    r1.restore('k2');
+    expect(l1).toHaveBeenCalledTimes(1);
+    expect(r1.getState()).toEqual({
+      status: 'done',
+      candidates: [cand(0.7)],
+      elapsedMs: 50,
+      key: 'k1'
+    });
+    expect(visibleRunState(r1.getState(), 'k2')).toEqual({ status: 'idle' });
+
+    l1.mockClear();
+    r1.restore('k1');
+    expect(r1.getState().status).toBe('done');
+    expect(l1).not.toHaveBeenCalled();
+
+    // (b) checking 中の run() で running になる
+    const { runner: r2 } = await startChecking();
+    r2.run(req(2), 'k1');
+    expect(r2.getState().status).toBe('running');
+
+    // (c) checking 中の dispose() で通知せず done(waitedMs なし)にする
+    const { runner: r3 } = await startChecking();
+    const l3 = vi.fn();
+    r3.subscribe(l3);
+    r3.dispose();
+    expect(l3).not.toHaveBeenCalled();
+    const st3 = r3.getState();
+    expect(st3).toEqual({
+      status: 'done',
+      candidates: [cand(0.7)],
+      elapsedMs: 50,
+      key: 'k1'
+    });
+    expect('waitedMs' in st3).toBe(false);
+  });
+
+  it('162-R4: ok 以外は 5000ms 以上待っても checking にならず、visibleRunState は key 違いの checking を idle にする', async () => {
+    const cases: readonly [EngineResponse, EngineRunState][] = [
+      [
+        { id: 1, type: 'error', message: 'boom' },
+        { status: 'failed', reason: 'error', key: 'k' }
+      ],
+      [{ id: 1, type: 'error', message: 'cancelled' }, { status: 'idle' }],
+      [
+        { id: 1, type: 'out-of-range' },
+        { status: 'failed', reason: 'out-of-range', key: 'k' }
+      ]
+    ];
+
+    for (const [res, expected] of cases) {
+      let clock = 0;
+      const f = fakeClient();
+      const runner = createEngineRunner({
+        createClient: () => f.client,
+        cache: createEngineCache(),
+        now: () => clock
+      });
+      runner.run(req(1), 'k');
+      clock = 9000;
+      f.calls[0]?.resolve(res);
+      await flush();
+      expect(runner.getState()).toEqual(expected);
+    }
+
+    // 例外(reject)でも checking にならない
+    let clock = 0;
+    const rejectClient: EngineClient = {
+      requestEngine: () => Promise.reject(new Error('network')),
+      dispose: () => {}
+    };
+    const rErr = createEngineRunner({
+      createClient: () => rejectClient,
+      cache: createEngineCache(),
+      now: () => clock
+    });
+    rErr.run(req(1), 'k');
+    clock = 9000;
+    await flush();
+    expect(rErr.getState()).toEqual({
+      status: 'failed',
+      reason: 'error',
+      key: 'k'
+    });
+
+    // visibleRunState
+    const checking: EngineRunState = {
+      status: 'checking',
+      candidates: [cand(0.1)],
+      elapsedMs: 10,
+      key: 'a',
+      waitedMs: 5500
+    };
+    expect(visibleRunState(checking, 'a')).toBe(checking);
+    expect(visibleRunState(checking, 'b')).toEqual({ status: 'idle' });
+  });
+});

@@ -320,6 +320,7 @@ describe('ヘッダー下端部の仕上げ改善 (Issue #142)', () => {
             run={{ status: 'idle' }}
             onRun={noop}
             onCancel={noop}
+            onCheckDone={noop}
             result={{
               displayTurn: 3,
               onTurnChange: noop,

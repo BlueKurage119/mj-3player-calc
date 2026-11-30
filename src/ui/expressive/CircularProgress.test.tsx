@@ -62,4 +62,59 @@ describe('自作 CircularProgress (Issue #159)', () => {
     expect(css).not.toMatch(/[0-9]ms/);
     expect(css).not.toContain('cubic-bezier');
   });
+
+  it('162-P1: reduced-motion では svg の回転を残し、円弧を約80%(90.5)とトラックを gap 式(6.6, 313.54deg)に固定する', () => {
+    const start = css.indexOf('@media (prefers-reduced-motion: reduce)');
+    expect(start).toBeGreaterThan(-1);
+    const open = css.indexOf('{', start);
+    expect(open).toBeGreaterThan(-1);
+    let depth = 0;
+    let end = -1;
+    for (let i = open; i < css.length; i++) {
+      if (css[i] === '{') depth++;
+      else if (css[i] === '}') {
+        depth--;
+        if (depth === 0) {
+          end = i + 1;
+          break;
+        }
+      }
+    }
+    expect(end).toBeGreaterThan(open);
+    const block = css.slice(start, end);
+    const inner = block.slice(block.indexOf('{') + 1, block.lastIndexOf('}'));
+    const rules = [...inner.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => ({
+      selector: (m[1] ?? '').replace(/\/\*[\s\S]*?\*\//g, '').trim(),
+      body: (m[2] ?? '').trim()
+    }));
+
+    // 意図的アサーション: reduced-motion ブロック内の規則と svg 除外を個別に検証
+    expect(block).not.toContain('.circular-progress__svg');
+    const animNoneRules = rules.filter(r => /animation:\s*none/.test(r.body));
+    expect(animNoneRules.length).toBeGreaterThan(0);
+    const animNoneSelectors = animNoneRules.map(r => r.selector).join(',');
+    expect(animNoneSelectors).toContain('.circular-progress__arc');
+    expect(animNoneSelectors).toContain('.circular-progress__track');
+    expect(animNoneSelectors).not.toContain('.circular-progress__svg');
+
+    const arcRule = rules.find(r => r.selector === '.circular-progress__arc');
+    expect(arcRule?.body).toContain('stroke-dasharray: 90.5 113.1');
+
+    const trackRule = rules.find(
+      r => r.selector === '.circular-progress__track'
+    );
+    expect(trackRule?.body).toContain('stroke-dasharray: 6.6 113.1');
+    expect(trackRule?.body).toContain('rotate(313.54deg)');
+
+    // 数値の検算(円周 113.1、約80%、gap 式 L_track = 113.1 - L_arc - 16、角度 (L_arc + 8) * 3.1831)
+    const arcLen = 90.5;
+    const circumference = 113.1;
+    const ratio = arcLen / circumference;
+    expect(ratio).toBeGreaterThanOrEqual(0.79);
+    expect(ratio).toBeLessThanOrEqual(0.81);
+    expect(Math.abs(6.6 - (circumference - arcLen - 16))).toBeLessThanOrEqual(
+      0.1
+    );
+    expect(Math.abs(313.54 - (arcLen + 8) * 3.1831)).toBeLessThanOrEqual(0.5);
+  });
 });
