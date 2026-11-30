@@ -34,3 +34,8 @@ export {
   Snackbar,
   type SnackbarProps
 } from './Snackbar';
+
+export {
+  CompletionCheck,
+  type CompletionCheckProps
+} from './CompletionCheck';

@@ -95,9 +95,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .circular-progress__svg,
+  /* 伸縮をやめ、svg の回転だけ残す。円弧 約80%(90.5)、トラックは gap の式で残り */
   .circular-progress__arc,
   .circular-progress__track {
     animation: none;
+  }
+  .circular-progress__arc {
+    stroke-dasharray: 90.5 113.1;
+  }
+  .circular-progress__track {
+    stroke-dasharray: 6.6 113.1;
+    transform: rotate(313.54deg);
   }
 }
