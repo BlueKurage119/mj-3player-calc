@@ -79,7 +79,7 @@ export function HelpView({
   const northLabel = getRuleLabel('north');
   const northNukidoraLabel = getSelectOptionLabel('north', 'nukidora');
   const northYakuhaiLabel = getSelectOptionLabel('north', 'yakuhai');
-  const localYakuLabel = getRuleLabel('localYaku');
+  const localYakuLabel = getRuleLabel('localYakuSet');
   const openRiichiLabel = getRuleLabel('openRiichi');
   const roundedManganLabel = getRuleLabel('roundedMangan');
   const accumlatedYakumanLabel = getRuleLabel('accumlatedYakuman');
@@ -320,7 +320,7 @@ export function HelpView({
 
               <h3 className="help-screen__subheading">{localYakuLabel}</h3>
               <p>
-                {`設定の「${localYakuLabel}」で、採用しているローカル役を一括でオン・オフします。既定はオフです。${openRiichiLabel}は、設定の「${openRiichiLabel}」で別にオン・オフします。`}
+                {`設定の「${localYakuLabel}」で、採用するローカル役のセットを選びます。既定はなしです。一番街を選ぶと、一番街ルールのローカル役をまとめて採用します。${openRiichiLabel}は、設定の「${openRiichiLabel}」で別にオン・オフします。`}
               </p>
             </div>
           </Disclosure>
