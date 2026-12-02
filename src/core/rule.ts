@@ -28,17 +28,8 @@ export const DEFAULT_ACCUMLATED_YAKUMAN = true;
 /** 役満の複合の所定値(mahjong-rules.md §3.3) */
 export const DEFAULT_MULTIPLE_YAKUMAN = true;
 
-/** 国士無双十三面待ちダブル役満の所定値(mahjong-rules.md §3.3) */
-export const DEFAULT_KOKUSHI13_DOUBLE_YAKUMAN = true;
-
-/** 四暗刻単騎ダブル役満の所定値(mahjong-rules.md §3.3) */
-export const DEFAULT_SUANKO_TANKI_DOUBLE_YAKUMAN = true;
-
-/** 大四喜ダブル役満の所定値(mahjong-rules.md §3.3) */
-export const DEFAULT_DAISUSHI_DOUBLE_YAKUMAN = true;
-
-/** 純正九蓮宝燈ダブル役満の所定値(mahjong-rules.md §3.3) */
-export const DEFAULT_PURE_CHUREN_DOUBLE_YAKUMAN = true;
+/** ダブル役満の所定値(mahjong-rules.md §3.3) */
+export const DEFAULT_DOUBLE_YAKUMAN = true;
 
 /** 北の扱いの所定値(mahjong-rules.md §2) */
 export const DEFAULT_NORTH: Rule['north'] = 'nukidora';
@@ -46,8 +37,18 @@ export const DEFAULT_NORTH: Rule['north'] = 'nukidora';
 /** ツモ損の所定値(mahjong-rules.md §3.1) */
 export const DEFAULT_TSUMO_LOSS: Rule['tsumoLoss'] = 'loss';
 
+/** ローカル役セットの種類(mahjong-rules.md §4.2) */
+export type LocalYakuSet = 'none' | 'ichibangai' | 'holojan';
+
+/** ローカル役セットの一覧 */
+export const LOCAL_YAKU_SETS: readonly LocalYakuSet[] = [
+  'none',
+  'ichibangai',
+  'holojan'
+];
+
 /** ローカル役の所定値(mahjong-rules.md §4.2) */
-export const DEFAULT_LOCAL_YAKU = false;
+export const DEFAULT_LOCAL_YAKU_SET: LocalYakuSet = 'none';
 
 /** オープン立直の所定値(mahjong-rules.md §4.2) */
 export const DEFAULT_OPEN_RIICHI = false;
@@ -72,18 +73,19 @@ export interface Rule {
   doubleWindFu: 2 | 4;
   accumlatedYakuman: boolean;
   multipleYakuman: boolean;
-  kokushi13DoubleYakuman: boolean;
-  suankoTankiDoubleYakuman: boolean;
-  daisushiDoubleYakuman: boolean;
-  pureChurenDoubleYakuman: boolean;
+  doubleYakuman: boolean;
   north: 'nukidora' | 'yakuhai';
   /** ツモ損: loss=ツモ損あり / north-split=北家分折半 / ron-split=ロン打点折半 */
   tsumoLoss: 'loss' | 'north-split' | 'ron-split';
-  /** ローカル役(§4.2 の表、八連荘を除く)を一括で採用する */
-  localYaku: boolean;
+  /** ローカル役セット(§4.2) */
+  localYakuSet: LocalYakuSet;
   /** オープン立直・オープンダブル立直を採用する */
   openRiichi: boolean;
 }
+
+/** 一番街セットの役判定を行うか */
+export const usesIchibangaiYaku = (rule: Pick<Rule, 'localYakuSet'>): boolean =>
+  rule.localYakuSet === 'ichibangai';
 
 /** 牌の種類ごとの赤5の枚数。萬子・字牌は常に 0(5m は三麻に存在しない) */
 export const redCountOf = (
@@ -106,13 +108,10 @@ export const DEFAULT_RULE: Readonly<Rule> = Object.freeze({
   doubleWindFu: DEFAULT_DOUBLE_WIND_FU,
   accumlatedYakuman: DEFAULT_ACCUMLATED_YAKUMAN,
   multipleYakuman: DEFAULT_MULTIPLE_YAKUMAN,
-  kokushi13DoubleYakuman: DEFAULT_KOKUSHI13_DOUBLE_YAKUMAN,
-  suankoTankiDoubleYakuman: DEFAULT_SUANKO_TANKI_DOUBLE_YAKUMAN,
-  daisushiDoubleYakuman: DEFAULT_DAISUSHI_DOUBLE_YAKUMAN,
-  pureChurenDoubleYakuman: DEFAULT_PURE_CHUREN_DOUBLE_YAKUMAN,
+  doubleYakuman: DEFAULT_DOUBLE_YAKUMAN,
   north: DEFAULT_NORTH,
   tsumoLoss: DEFAULT_TSUMO_LOSS,
-  localYaku: DEFAULT_LOCAL_YAKU,
+  localYakuSet: DEFAULT_LOCAL_YAKU_SET,
   openRiichi: DEFAULT_OPEN_RIICHI
 });
 
@@ -128,13 +127,10 @@ export const compareRules = (a: Rule, b: Rule) =>
   a.doubleWindFu === b.doubleWindFu &&
   a.accumlatedYakuman === b.accumlatedYakuman &&
   a.multipleYakuman === b.multipleYakuman &&
-  a.kokushi13DoubleYakuman === b.kokushi13DoubleYakuman &&
-  a.suankoTankiDoubleYakuman === b.suankoTankiDoubleYakuman &&
-  a.daisushiDoubleYakuman === b.daisushiDoubleYakuman &&
-  a.pureChurenDoubleYakuman === b.pureChurenDoubleYakuman &&
+  a.doubleYakuman === b.doubleYakuman &&
   a.north === b.north &&
   a.tsumoLoss === b.tsumoLoss &&
-  a.localYaku === b.localYaku &&
+  a.localYakuSet === b.localYakuSet &&
   a.openRiichi === b.openRiichi;
 
 export type RuleIssueKey = keyof Rule;
@@ -154,13 +150,10 @@ const RULE_KEYS: readonly RuleIssueKey[] = [
   'doubleWindFu',
   'accumlatedYakuman',
   'multipleYakuman',
-  'kokushi13DoubleYakuman',
-  'suankoTankiDoubleYakuman',
-  'daisushiDoubleYakuman',
-  'pureChurenDoubleYakuman',
+  'doubleYakuman',
   'north',
   'tsumoLoss',
-  'localYaku',
+  'localYakuSet',
   'openRiichi'
 ] as const;
 
@@ -260,35 +253,11 @@ export const validateRule = (rule: unknown): RuleIssue[] => {
     });
   }
 
-  // kokushi13DoubleYakuman
-  if (typeof r.kokushi13DoubleYakuman !== 'boolean') {
+  // doubleYakuman
+  if (typeof r.doubleYakuman !== 'boolean') {
     issues.push({
-      key: 'kokushi13DoubleYakuman',
-      message: '国士無双十三面待ちダブル役満の有無を真偽値で指定してください'
-    });
-  }
-
-  // suankoTankiDoubleYakuman
-  if (typeof r.suankoTankiDoubleYakuman !== 'boolean') {
-    issues.push({
-      key: 'suankoTankiDoubleYakuman',
-      message: '四暗刻単騎ダブル役満の有無を真偽値で指定してください'
-    });
-  }
-
-  // daisushiDoubleYakuman
-  if (typeof r.daisushiDoubleYakuman !== 'boolean') {
-    issues.push({
-      key: 'daisushiDoubleYakuman',
-      message: '大四喜ダブル役満の有無を真偽値で指定してください'
-    });
-  }
-
-  // pureChurenDoubleYakuman
-  if (typeof r.pureChurenDoubleYakuman !== 'boolean') {
-    issues.push({
-      key: 'pureChurenDoubleYakuman',
-      message: '純正九蓮宝燈ダブル役満の有無を真偽値で指定してください'
+      key: 'doubleYakuman',
+      message: 'ダブル役満の有無を真偽値で指定してください'
     });
   }
 
@@ -313,11 +282,15 @@ export const validateRule = (rule: unknown): RuleIssue[] => {
     });
   }
 
-  // localYaku
-  if (typeof r.localYaku !== 'boolean') {
+  // localYakuSet
+  if (
+    typeof r.localYakuSet !== 'string' ||
+    !(LOCAL_YAKU_SETS as readonly string[]).includes(r.localYakuSet)
+  ) {
     issues.push({
-      key: 'localYaku',
-      message: 'ローカル役の有無を真偽値で指定してください'
+      key: 'localYakuSet',
+      message:
+        'ローカル役は「none」「ichibangai」「holojan」のいずれかを指定してください'
     });
   }
 

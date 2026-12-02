@@ -34,22 +34,9 @@ export const DETAIL_RULE_GROUPS: readonly DetailRuleGroup[] = [
   {
     id: 'yakuman',
     title: '役満',
-    keys: ['accumlatedYakuman', 'multipleYakuman'],
-    subgroups: [
-      {
-        id: 'double-yakuman',
-        title: 'ダブル役満',
-        note: 'オフのときはシングル役満',
-        keys: [
-          'kokushi13DoubleYakuman',
-          'suankoTankiDoubleYakuman',
-          'daisushiDoubleYakuman',
-          'pureChurenDoubleYakuman'
-        ]
-      }
-    ]
+    keys: ['accumlatedYakuman', 'multipleYakuman', 'doubleYakuman']
   },
-  { id: 'local', title: 'ローカル', keys: ['openRiichi', 'localYaku'] }
+  { id: 'local', title: 'ローカル', keys: ['openRiichi', 'localYakuSet'] }
 ];
 
 export const DETAIL_RULE_KEYS: readonly RuleKey[] = DETAIL_RULE_GROUPS.flatMap(

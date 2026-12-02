@@ -61,13 +61,10 @@ const baseRule: Rule = {
   doubleWindFu: 4,
   accumlatedYakuman: true,
   multipleYakuman: true,
-  kokushi13DoubleYakuman: true,
-  suankoTankiDoubleYakuman: true,
-  daisushiDoubleYakuman: true,
-  pureChurenDoubleYakuman: true,
+  doubleYakuman: true,
   north: 'nukidora',
   tsumoLoss: 'loss',
-  localYaku: false,
+  localYakuSet: 'none',
   openRiichi: false
 };
 

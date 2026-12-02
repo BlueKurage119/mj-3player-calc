@@ -137,7 +137,7 @@ describe('同点の和了分解の選択 (I82-01〜I82-06)', () => {
     }
   });
 
-  test('I82-03: 1112223337899p+6p は DEFAULT_RULE と localYaku:true の両方で三暗刻の形が選ばれる', () => {
+  test('I82-03: 1112223337899p+6p は DEFAULT_RULE と localYakuSet:ichibangai の両方で三暗刻の形が選ばれる', () => {
     // (a) DEFAULT_RULE
     const resDefault = generateResult(
       southTable,
@@ -172,8 +172,8 @@ describe('同点の和了分解の選択 (I82-01〜I82-06)', () => {
     );
     expect(sumOfFu(tsumoDefault.fu)).toBe(38);
 
-    // (b) localYaku: true
-    const localRule: Rule = { ...DEFAULT_RULE, localYaku: true };
+    // (b) localYakuSet: 'ichibangai'
+    const localRule: Rule = { ...DEFAULT_RULE, localYakuSet: 'ichibangai' };
     const resLocal = generateResult(
       southTable,
       { hand: sanankoHand, melds: [], dora: [], nuki: 0 },
@@ -234,7 +234,7 @@ describe('同点の和了分解の選択 (I82-01〜I82-06)', () => {
     );
     expect(sumOfFu(tsumoDefault.fu)).toBe(38);
 
-    const localRule: Rule = { ...DEFAULT_RULE, localYaku: true };
+    const localRule: Rule = { ...DEFAULT_RULE, localYakuSet: 'ichibangai' };
     const resLocal = generateResult(
       southTable,
       { hand: sanankoHand, melds: [], dora: [], nuki: 0 },

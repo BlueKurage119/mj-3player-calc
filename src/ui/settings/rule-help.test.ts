@@ -6,12 +6,13 @@ import {
 } from './rule-help';
 
 describe('D6-rule-help (§4.4)', () => {
-  it('D6-rule-help-keys: help対象キーが8項目と完全に一致する', () => {
+  it('D6-rule-help-keys: help対象キーが9項目と完全に一致する', () => {
     const keys = Object.keys(RULE_HELP_TEXTS).sort();
     const expectedKeys = [
       'depositPoint',
+      'doubleYakuman',
       'honbaPoint',
-      'localYaku',
+      'localYakuSet',
       'multipleYakuman',
       'north',
       'openRiichi',
@@ -42,6 +43,12 @@ describe('D6-rule-help (§4.4)', () => {
     );
     expect(RULE_HELP_TEXTS.multipleYakuman).toBe(
       'オフにすると、点数の高い役満で計算されます。'
+    );
+    expect(RULE_HELP_TEXTS.doubleYakuman).toBe(
+      '国士無双十三面待ち・四暗刻単騎・純正九蓮宝燈・大四喜と、ローカル役の純正緑一色・大七星をダブル役満にします。オフのときは役満です。'
+    );
+    expect(RULE_HELP_TEXTS.localYakuSet).toBe(
+      '一番街ルールのローカル役をまとめてオン・オフします。'
     );
     expect(RULE_HELP_TEXTS.north?.split('\n')).toHaveLength(2);
     expect(ruleItemLabel({ key: 'honbaPoint', label: '本場' })).toBe('積み棒');

@@ -7,7 +7,13 @@ import { HelpTooltip } from './HelpTooltip';
 import { PointField } from './PointField';
 import { TsumoLossRow } from './TsumoLossRow';
 import { RULE_HELP_TEXTS, ruleItemLabel } from './rule-help';
-import { choiceOptions, choiceValue, resolveChoice } from './settings-logic';
+import {
+  choiceOptions,
+  choiceValue,
+  resolveChoice,
+  switchRuleValue,
+  switchSelected
+} from './settings-logic';
 
 export interface RuleItemRowProps {
   item: RuleItem;
@@ -71,9 +77,9 @@ export function RuleItemRow({
         </div>
         <Switch
           label={ruleItemLabel(item)}
-          selected={Boolean(rule[item.key])}
+          selected={switchSelected(item.key, rule)}
           onSelectedChange={checked => {
-            onRuleValueChange(item.key, checked as Rule[typeof item.key]);
+            onRuleValueChange(item.key, switchRuleValue(item.key, checked));
           }}
         />
       </div>

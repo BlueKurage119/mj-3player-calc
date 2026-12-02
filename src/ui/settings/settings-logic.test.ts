@@ -10,7 +10,9 @@ import {
   currentChoiceLabel,
   formatChangedSummary,
   resolveChoice,
-  sanitizeDigits
+  sanitizeDigits,
+  switchRuleValue,
+  switchSelected
 } from './settings-logic';
 
 describe('D6-settings-logic (§4.3・§4.5)', () => {
@@ -71,6 +73,15 @@ describe('D6-settings-logic (§4.3・§4.5)', () => {
       red: 0 as const
     };
     expect(changedDetailLabels(modifiedRule2)).toEqual(['積み棒', '数え役満']);
+
+    // ダブル役満とローカル役の変更が詳細サマリーに反映される
+    expect(
+      changedDetailLabels({
+        ...defaultRule,
+        doubleYakuman: false,
+        localYakuSet: 'ichibangai'
+      })
+    ).toEqual(['ダブル役満', 'ローカル役']);
   });
 
   it('D6-logic-formatChangedSummary: 変更件数に応じたサマリー文字列を生成する (0/1/3/4/5件)', () => {
@@ -136,5 +147,44 @@ describe('D6-settings-logic-choice: 選択項目のボタン群・ダイアロ�
     expect(resolveChoice(find('doubleWindFu'), '2')).toBe(2);
     expect(resolveChoice(find('tsumoLoss'), 'north-split')).toBe('north-split');
     expect(resolveChoice(find('red'), 'x')).toBeUndefined();
+  });
+});
+
+describe('I196-settings-logic-switch: スイッチ項目の選択状態と値の変換', () => {
+  const baseRule = createDefaultRule();
+
+  it('I196-logic-switchSelected: localYakuSet は ichibangai で true、none と holojan で false、boolean 項目は値どおり', () => {
+    expect(
+      switchSelected('localYakuSet', {
+        ...baseRule,
+        localYakuSet: 'ichibangai'
+      })
+    ).toBe(true);
+    expect(
+      switchSelected('localYakuSet', { ...baseRule, localYakuSet: 'none' })
+    ).toBe(false);
+    expect(
+      switchSelected('localYakuSet', { ...baseRule, localYakuSet: 'holojan' })
+    ).toBe(false);
+
+    expect(
+      switchSelected('doubleYakuman', { ...baseRule, doubleYakuman: true })
+    ).toBe(true);
+    expect(
+      switchSelected('doubleYakuman', { ...baseRule, doubleYakuman: false })
+    ).toBe(false);
+    expect(switchSelected('kuitan', { ...baseRule, kuitan: true })).toBe(true);
+    expect(switchSelected('kuitan', { ...baseRule, kuitan: false })).toBe(
+      false
+    );
+  });
+
+  it('I196-logic-switchRuleValue: localYakuSet は true で ichibangai、false で none、boolean 項目は入力どおり', () => {
+    expect(switchRuleValue('localYakuSet', true)).toBe('ichibangai');
+    expect(switchRuleValue('localYakuSet', false)).toBe('none');
+    expect(switchRuleValue('doubleYakuman', true)).toBe(true);
+    expect(switchRuleValue('doubleYakuman', false)).toBe(false);
+    expect(switchRuleValue('openRiichi', true)).toBe(true);
+    expect(switchRuleValue('openRiichi', false)).toBe(false);
   });
 });

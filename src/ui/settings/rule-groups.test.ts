@@ -34,20 +34,17 @@ describe('D6-rule-groups (§4.3)', () => {
     ]);
   });
 
-  it('D6-rule-groups-subgroup: 役満グループ内にダブル役満の子セクションが定義されている', () => {
+  it('D6-rule-groups-subgroup: 役満グループに doubleYakuman が1項目含まれサブグループが無く、ローカルグループに localYakuSet がある', () => {
     const yakumanGroup = DETAIL_RULE_GROUPS.find(g => g.id === 'yakuman');
     expect(yakumanGroup).toBeDefined();
-    expect(yakumanGroup?.subgroups).toHaveLength(1);
-
-    const doubleYakumanSubgroup = yakumanGroup?.subgroups?.[0];
-    expect(doubleYakumanSubgroup?.id).toBe('double-yakuman');
-    expect(doubleYakumanSubgroup?.title).toBe('ダブル役満');
-    expect(doubleYakumanSubgroup?.note).toBe('オフのときはシングル役満');
-    expect(doubleYakumanSubgroup?.keys).toEqual([
-      'kokushi13DoubleYakuman',
-      'suankoTankiDoubleYakuman',
-      'daisushiDoubleYakuman',
-      'pureChurenDoubleYakuman'
+    expect(yakumanGroup?.subgroups).toBeUndefined();
+    expect(yakumanGroup?.keys).toEqual([
+      'accumlatedYakuman',
+      'multipleYakuman',
+      'doubleYakuman'
     ]);
+
+    const localGroup = DETAIL_RULE_GROUPS.find(g => g.id === 'local');
+    expect(localGroup?.keys).toEqual(['openRiichi', 'localYakuSet']);
   });
 });

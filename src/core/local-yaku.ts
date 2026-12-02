@@ -1,5 +1,5 @@
 import type { HandOptions, Input, Meld } from './input';
-import { type Rule, redCountOf } from './rule';
+import { type Rule, redCountOf, usesIchibangaiYaku } from './rule';
 import type { Table } from './table';
 import {
   type Tile,
@@ -139,7 +139,7 @@ const isIshinoUe = (options: HandOptions): boolean => {
 export const judgeMentsuLocalYaku = (
   ctx: MentsuLocalYakuContext
 ): MentsuLocalYakuResult => {
-  if (!ctx.rule.localYaku) {
+  if (!usesIchibangaiYaku(ctx.rule)) {
     return {
       yakuman: [],
       yaku: [],
@@ -343,7 +343,11 @@ export const judgeMentsuLocalYaku = (
   if (allTiles.every(isGreenOnlyTile)) {
     removeRyuiso = true;
     yakuman.push({
-      yakuman: { type: 'yakuman', name: 'junsei-ryuiso', point: 2 },
+      yakuman: {
+        type: 'yakuman',
+        name: 'junsei-ryuiso',
+        point: ctx.rule.doubleYakuman ? 2 : 1
+      },
       ron: true,
       tsumo: true
     });
@@ -471,7 +475,7 @@ export const judgeChitoitsuLocalYaku = (
   yaku: { yaku: NormalYaku; ron: boolean; tsumo: boolean }[];
   removeTsuiso: boolean;
 } => {
-  if (!rule.localYaku) {
+  if (!usesIchibangaiYaku(rule)) {
     return { yakuman: [], yaku: [], removeTsuiso: false };
   }
 
@@ -488,7 +492,11 @@ export const judgeChitoitsuLocalYaku = (
 
   if (isDaichisei) {
     removeTsuiso = true;
-    yakuman.push({ type: 'yakuman', name: 'daichisei', point: 2 });
+    yakuman.push({
+      type: 'yakuman',
+      name: 'daichisei',
+      point: rule.doubleYakuman ? 2 : 1
+    });
   }
 
   // 黒一色
@@ -558,7 +566,7 @@ export const judgeKokushiLocalYaku = (
   options: HandOptions,
   rule: Rule
 ): { yakuman: Yakuman[] } => {
-  if (!rule.localYaku) {
+  if (!usesIchibangaiYaku(rule)) {
     return { yakuman: [] };
   }
 
@@ -646,7 +654,7 @@ export const generateShisanputaHora = (
   yaku: Yakuman[];
 }[] => {
   if (
-    !rule.localYaku ||
+    !usesIchibangaiYaku(rule) ||
     !options.tenho ||
     hand.length !== 13 ||
     countKokushiShanten(tilesToCounts(hand)) === 0
@@ -748,7 +756,7 @@ export const shisanputaNotice = (
   options: HandOptions,
   rule: Rule
 ): ShisanputaNotice => {
-  if (!rule.localYaku || options.tenho || input.melds.length > 0) {
+  if (!usesIchibangaiYaku(rule) || options.tenho || input.melds.length > 0) {
     return null;
   }
 

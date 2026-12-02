@@ -85,13 +85,10 @@ const baseRule: Rule = {
   doubleWindFu: 4,
   accumlatedYakuman: true,
   multipleYakuman: true,
-  kokushi13DoubleYakuman: true,
-  suankoTankiDoubleYakuman: true,
-  daisushiDoubleYakuman: true,
-  pureChurenDoubleYakuman: true,
+  doubleYakuman: true,
   north: 'nukidora',
   tsumoLoss: 'loss',
-  localYaku: false,
+  localYakuSet: 'none',
   openRiichi: false
 };
 
@@ -333,7 +330,7 @@ describe('B4: 計算結果と支払いの接続', () => {
     const rule: Rule = {
       ...baseRule,
       multipleYakuman: true,
-      suankoTankiDoubleYakuman: true
+      doubleYakuman: true
     };
 
     const result = generateResult(
@@ -375,7 +372,7 @@ describe('B4: 計算結果と支払いの接続', () => {
     const rule: Rule = {
       ...baseRule,
       multipleYakuman: false,
-      suankoTankiDoubleYakuman: true
+      doubleYakuman: true
     };
 
     const result = generateResult(

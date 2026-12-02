@@ -9,7 +9,7 @@ import { type HoraScore, calculateHoraScore } from './hora-score';
 import { generateShisanputaHora } from './local-yaku';
 import { type HandOptions, type Input, instantiateMeld } from './input';
 import { RuleValidationError } from './rule-error';
-import { type Rule, validateRule } from './rule';
+import { type Rule, usesIchibangaiYaku, validateRule } from './rule';
 import type { Table } from './table';
 import {
   type Tile,
@@ -170,7 +170,7 @@ const generateResultInner = (
       const chitoitsuShanten = countChitoitsuShanten(handCounts);
       const kokushiShanten = countKokushiShanten(handCounts);
       const shisanputaHoras =
-        rule.localYaku && options.tenho && input.melds.length === 0
+        usesIchibangaiYaku(rule) && options.tenho && input.melds.length === 0
           ? generateShisanputaHora(table, input.hand, options, rule)
           : [];
       if (

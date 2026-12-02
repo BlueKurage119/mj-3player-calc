@@ -14,7 +14,7 @@ export const ruleItemLabel = (item: Pick<RuleItem, 'key' | 'label'>): string =>
 export const RULE_HELP_TEXTS: Partial<Record<RuleItem['key'], string>> = {
   north:
     '抜きドラ: 抜いた北1枚につき1飜。抜かずに手牌で使う北は客風牌扱いです。\n共通役牌: 北の刻子・槓子で1飜役「役牌：北」。',
-  localYaku: '採用しているローカル役を一括でオン・オフします。',
+  localYakuSet: '一番街ルールのローカル役をまとめてオン・オフします。',
   openRiichi:
     'オープンリーチは2飜、オープンダブルリーチは3飜です。立直の選択肢に加わります。',
   honbaPoint:
@@ -23,7 +23,9 @@ export const RULE_HELP_TEXTS: Partial<Record<RuleItem['key'], string>> = {
     '0〜10,000点の範囲内で、100の整数倍になるように指定してください。',
   red: '2枚では各1枚、4枚では各2枚の5筒・5索を赤ドラにします。',
   roundedMangan: '基本点1,920点（子のロン7,700点）を満貫にできます。',
-  multipleYakuman: 'オフにすると、点数の高い役満で計算されます。'
+  multipleYakuman: 'オフにすると、点数の高い役満で計算されます。',
+  doubleYakuman:
+    '国士無双十三面待ち・四暗刻単騎・純正九蓮宝燈・大四喜と、ローカル役の純正緑一色・大七星をダブル役満にします。オフのときは役満です。'
 };
 
 /** ツモ損ダイアログの選択肢ごとの説明 (docs/mahjong-rules.md §3.1 の確定事項) */

@@ -11,7 +11,7 @@ import {
 
 export type SelectRuleKey = 'red' | 'doubleWindFu' | 'north' | 'tsumoLoss';
 export type NumberRuleKey = 'honbaPoint' | 'depositPoint';
-/** 残り11項目(すべて boolean) */
+/** 残り8項目(boolean 7項目と、スイッチで操作する localYakuSet) */
 export type SwitchRuleKey = Exclude<keyof Rule, SelectRuleKey | NumberRuleKey>;
 
 /** K ごとに options[].value と defaultValue を Rule[K] に結びつける写像型 */
@@ -139,34 +139,16 @@ export const RULE_ITEMS: readonly RuleItem[] = [
     defaultValue: DEFAULT_RULE.multipleYakuman
   },
   {
-    key: 'kokushi13DoubleYakuman',
+    key: 'doubleYakuman',
     kind: 'switch',
-    label: '国士無双十三面待ち',
-    defaultValue: DEFAULT_RULE.kokushi13DoubleYakuman
+    label: 'ダブル役満',
+    defaultValue: DEFAULT_RULE.doubleYakuman
   },
   {
-    key: 'suankoTankiDoubleYakuman',
-    kind: 'switch',
-    label: '四暗刻単騎',
-    defaultValue: DEFAULT_RULE.suankoTankiDoubleYakuman
-  },
-  {
-    key: 'daisushiDoubleYakuman',
-    kind: 'switch',
-    label: '大四喜',
-    defaultValue: DEFAULT_RULE.daisushiDoubleYakuman
-  },
-  {
-    key: 'pureChurenDoubleYakuman',
-    kind: 'switch',
-    label: '純正九蓮宝燈',
-    defaultValue: DEFAULT_RULE.pureChurenDoubleYakuman
-  },
-  {
-    key: 'localYaku',
+    key: 'localYakuSet',
     kind: 'switch',
     label: 'ローカル役',
-    defaultValue: DEFAULT_RULE.localYaku
+    defaultValue: DEFAULT_RULE.localYakuSet === 'ichibangai'
   },
   {
     key: 'openRiichi',
