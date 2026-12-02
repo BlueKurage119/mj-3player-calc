@@ -205,7 +205,7 @@ describe('engineStartShanten / engineHandSize', () => {
   });
 
   const tenhoOpts = { ...handOptions, tenho: true } as const;
-  const localRule = { ...DEFAULT_RULE, localYaku: true };
+  const localRule = { ...DEFAULT_RULE, localYakuSet: 'ichibangai' as const };
 
   it('173-T3: 13枚の十三不搭のみの hora は engineStartShanten が null で、ResultPanel に計算ボタンが出ない', () => {
     for (const hand of ['19m147p258s12345z', '19m149p19s123456z']) {

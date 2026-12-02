@@ -51,7 +51,7 @@ describe('G4: ヘルプ画面 (HelpView)', () => {
     const targetRuleKeys: readonly RuleItem['key'][] = [
       'tsumoLoss',
       'north',
-      'localYaku',
+      'localYakuSet',
       'openRiichi'
     ];
 
@@ -66,6 +66,14 @@ describe('G4: ヘルプ画面 (HelpView)', () => {
       // 理由: 設計書 3.6 G4-T5 の定めにより、HTML 全体との完全一致は脆いため、ツモ損の3方式の説明がそのまま含まれることを部分一致で検証する
       expect(html.includes(description)).toBe(true);
     }
+
+    // 理由: 設計書 §5.4 の改訂文言が含まれることを検証するため
+    expect(
+      html.includes(
+        '設定の「ローカル役」で、採用するローカル役のセットを選びます。既定はなしです。一番街を選ぶと、一番街ルールのローカル役をまとめて採用します。'
+      )
+    ).toBe(true);
+    expect(html.includes(['一括で', 'オン・オフ'].join(''))).toBe(false);
   });
 });
 

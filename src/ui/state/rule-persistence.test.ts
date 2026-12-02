@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createDefaultRule } from '../../core/rule';
 import {
   RULE_STORAGE_KEY,
+  RULE_STORAGE_VERSION,
   type RuleStorage,
   serializeRule
 } from '../../core/rule-storage';
@@ -93,24 +94,30 @@ describe('D6-rule-persistence (§5.2・§5.3)', () => {
     expect(resultTrue.loadNotice).toBe(false);
   });
 
-  it('D6-A20-localYaku: createInitialStateFromStorage で localYaku の保存値が初期 rule に反映される (6404a90 revert 担保)', () => {
+  it('D6-A20-localYakuSet: createInitialStateFromStorage で localYakuSet の保存値が初期 rule に反映される (6404a90 revert 担保)', () => {
     const defaultRule = createDefaultRule();
 
-    // localYaku: false の保存
-    const ruleWithLocalFalse = { ...defaultRule, localYaku: false };
-    const storageFalse = createMockStorage({
-      [RULE_STORAGE_KEY]: serializeRule(ruleWithLocalFalse)
+    // localYakuSet: 'none' の保存
+    const ruleWithLocalNone = {
+      ...defaultRule,
+      localYakuSet: 'none' as const
+    };
+    const storageNone = createMockStorage({
+      [RULE_STORAGE_KEY]: serializeRule(ruleWithLocalNone)
     });
-    const resultFalse = createInitialStateFromStorage(storageFalse);
-    expect(resultFalse.state.rule.localYaku).toBe(false);
+    const resultNone = createInitialStateFromStorage(storageNone);
+    expect(resultNone.state.rule.localYakuSet).toBe('none');
 
-    // localYaku: true の保存
-    const ruleWithLocalTrue = { ...defaultRule, localYaku: true };
-    const storageTrue = createMockStorage({
-      [RULE_STORAGE_KEY]: serializeRule(ruleWithLocalTrue)
+    // localYakuSet: 'ichibangai' の保存
+    const ruleWithLocalIchibangai = {
+      ...defaultRule,
+      localYakuSet: 'ichibangai' as const
+    };
+    const storageIchibangai = createMockStorage({
+      [RULE_STORAGE_KEY]: serializeRule(ruleWithLocalIchibangai)
     });
-    const resultTrue = createInitialStateFromStorage(storageTrue);
-    expect(resultTrue.state.rule.localYaku).toBe(true);
+    const resultIchibangai = createInitialStateFromStorage(storageIchibangai);
+    expect(resultIchibangai.state.rule.localYakuSet).toBe('ichibangai');
   });
 
   it('D6-A20-fallback: createInitialStateFromStorage で破損・補完時に loadNotice が true になる', () => {
@@ -125,7 +132,7 @@ describe('D6-rule-persistence (§5.2・§5.3)', () => {
     // 個別項目補完 (red: 9)
     const invalidStorage = createMockStorage({
       [RULE_STORAGE_KEY]: JSON.stringify({
-        version: 1,
+        version: RULE_STORAGE_VERSION,
         rule: { ...createDefaultRule(), red: 9 }
       })
     });

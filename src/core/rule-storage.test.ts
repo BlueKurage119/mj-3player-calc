@@ -5,6 +5,7 @@ import {
   RULE_STORAGE_VERSION,
   type RuleStorage,
   loadRule,
+  migrateV1Rule,
   restoreRule,
   saveRule,
   serializeRule
@@ -21,13 +22,10 @@ const createCustomRule = (): Rule => ({
   doubleWindFu: 2,
   accumlatedYakuman: false,
   multipleYakuman: false,
-  kokushi13DoubleYakuman: false,
-  suankoTankiDoubleYakuman: false,
-  daisushiDoubleYakuman: false,
-  pureChurenDoubleYakuman: false,
+  doubleYakuman: false,
   north: 'yakuhai',
   tsumoLoss: 'north-split',
-  localYaku: true,
+  localYakuSet: 'ichibangai',
   openRiichi: true
 });
 
@@ -68,14 +66,17 @@ describe('ルールの保存と版管理 (B2-S01〜S12)', () => {
     const targets: (keyof Rule)[] = [
       'north',
       'tsumoLoss',
-      'localYaku',
+      'localYakuSet',
       'openRiichi'
     ];
 
     for (const target of targets) {
       const customRecord = { ...custom } as Record<string, unknown>;
       delete customRecord[target];
-      const raw = JSON.stringify({ version: 1, rule: customRecord });
+      const raw = JSON.stringify({
+        version: RULE_STORAGE_VERSION,
+        rule: customRecord
+      });
       const restored = restoreRule(raw);
 
       expect(restored.issues.map(i => i.key)).toEqual([target]);
@@ -92,7 +93,10 @@ describe('ルールの保存と版管理 (B2-S01〜S12)', () => {
     for (const target of targets) {
       delete baseRecord[target];
     }
-    const raw4 = JSON.stringify({ version: 1, rule: baseRecord });
+    const raw4 = JSON.stringify({
+      version: RULE_STORAGE_VERSION,
+      rule: baseRecord
+    });
     const restored4 = restoreRule(raw4);
     expect(compareRules(restored4.rule, DEFAULT_RULE)).toBe(true);
     expect(restored4.issues.length).toBe(4);
@@ -107,7 +111,10 @@ describe('ルールの保存と版管理 (B2-S01〜S12)', () => {
       kuitan: 1
     } as Record<string, unknown>;
 
-    const raw = JSON.stringify({ version: 1, rule: invalidRecord });
+    const raw = JSON.stringify({
+      version: RULE_STORAGE_VERSION,
+      rule: invalidRecord
+    });
     const restored = restoreRule(raw);
 
     const issueKeys = new Set(restored.issues.map(i => i.key));
@@ -128,7 +135,7 @@ describe('ルールの保存と版管理 (B2-S01〜S12)', () => {
   it('B2-S05: 保存データに含まれる余分なキーの除外', () => {
     const custom = createCustomRule();
     const raw = JSON.stringify({
-      version: 1,
+      version: RULE_STORAGE_VERSION,
       rule: { ...custom, foo: 1 }
     });
     const restored = restoreRule(raw);
@@ -138,7 +145,7 @@ describe('ルールの保存と版管理 (B2-S01〜S12)', () => {
 
   it('B2-S06: 版番号不一致による全体リセット', () => {
     const custom = createCustomRule();
-    const invalidVersions = [undefined, '1', 2, 0, 1.5, null];
+    const invalidVersions = [undefined, '1', '2', 3, 0, 1.5, null];
 
     for (const ver of invalidVersions) {
       const payload: Record<string, unknown> = { rule: custom };
@@ -177,10 +184,11 @@ describe('ルールの保存と版管理 (B2-S01〜S12)', () => {
       expect(restored.found).toBe(true);
     }
 
-    // {"version":1,"rule":null}・{"version":1} → 'format'
+    // {"version":2,"rule":null}・{"version":2}・{"version":1,"rule":null} → 'format'
     for (const badRule of [
-      JSON.stringify({ version: 1, rule: null }),
-      JSON.stringify({ version: 1 })
+      JSON.stringify({ version: RULE_STORAGE_VERSION, rule: null }),
+      JSON.stringify({ version: RULE_STORAGE_VERSION }),
+      JSON.stringify({ version: 1, rule: null })
     ]) {
       const restored = restoreRule(badRule);
       expect(restored.reset).toBe(true);
@@ -231,7 +239,7 @@ describe('ルールの保存と版管理 (B2-S01〜S12)', () => {
     map.set(
       RULE_STORAGE_KEY,
       JSON.stringify({
-        version: 1,
+        version: RULE_STORAGE_VERSION,
         rule: { red: 1 }
       })
     );
@@ -292,5 +300,168 @@ describe('ルールの保存と版管理 (B2-S01〜S12)', () => {
       }
     };
     expect(saveRule(throwingStorage, custom)).toBe(false);
+  });
+});
+
+describe('v1 保存形式からの移行 (I196-S01〜S08)', () => {
+  const createV1Rule = (
+    overrides: Record<string, unknown> = {}
+  ): Record<string, unknown> => ({
+    red: 1,
+    honbaPoint: 200,
+    depositPoint: 1000,
+    ippatsu: true,
+    kuitan: true,
+    roundedMangan: false,
+    doubleWindFu: 4,
+    accumlatedYakuman: true,
+    multipleYakuman: true,
+    kokushi13DoubleYakuman: true,
+    suankoTankiDoubleYakuman: true,
+    daisushiDoubleYakuman: true,
+    pureChurenDoubleYakuman: true,
+    north: 'nukidora',
+    tsumoLoss: 'loss',
+    localYaku: false,
+    openRiichi: false,
+    ...overrides
+  });
+
+  it('I196-S01: 旧4項目すべて true のときのみ doubleYakuman が true になる', () => {
+    const raw = JSON.stringify({ version: 1, rule: createV1Rule() });
+    const restored = restoreRule(raw);
+    expect(restored.rule.doubleYakuman).toBe(true);
+    expect(restored.issues).toEqual([]);
+    expect(restored.reset).toBe(false);
+  });
+
+  it('I196-S02: 旧4項目のうち1つでも false なら doubleYakuman は false になる', () => {
+    const oldKeys = [
+      'kokushi13DoubleYakuman',
+      'suankoTankiDoubleYakuman',
+      'daisushiDoubleYakuman',
+      'pureChurenDoubleYakuman'
+    ] as const;
+    for (const key of oldKeys) {
+      const raw = JSON.stringify({
+        version: 1,
+        rule: createV1Rule({ [key]: false })
+      });
+      const restored = restoreRule(raw);
+      expect(restored.rule.doubleYakuman).toBe(false);
+      expect(restored.issues).toEqual([]);
+      expect(restored.reset).toBe(false);
+    }
+  });
+
+  it('I196-S03: localYaku が true で ichibangai、false で none に移行される', () => {
+    const on = restoreRule(
+      JSON.stringify({ version: 1, rule: createV1Rule({ localYaku: true }) })
+    );
+    expect(on.rule.localYakuSet).toBe('ichibangai');
+    expect(on.issues).toEqual([]);
+
+    const off = restoreRule(
+      JSON.stringify({ version: 1, rule: createV1Rule({ localYaku: false }) })
+    );
+    expect(off.rule.localYakuSet).toBe('none');
+    expect(off.issues).toEqual([]);
+  });
+
+  it('I196-S04: v1 の他項目は保持され、正しい v1 では issues が空かつ reset が false', () => {
+    const raw = JSON.stringify({
+      version: 1,
+      rule: createV1Rule({
+        red: 2,
+        tsumoLoss: 'ron-split',
+        honbaPoint: 400,
+        localYaku: true,
+        kokushi13DoubleYakuman: false
+      })
+    });
+    const restored = restoreRule(raw);
+    expect(restored.rule.red).toBe(2);
+    expect(restored.rule.tsumoLoss).toBe('ron-split');
+    expect(restored.rule.honbaPoint).toBe(400);
+    expect(restored.rule.doubleYakuman).toBe(false);
+    expect(restored.rule.localYakuSet).toBe('ichibangai');
+    expect(restored.issues).toEqual([]);
+    expect(restored.reset).toBe(false);
+    expect(restored.resetReason).toBeNull();
+  });
+
+  it('I196-S05: 旧4項目の1つが欠落または非真偽値なら doubleYakuman 既定(true)と issue になる', () => {
+    const missing = Object.fromEntries(
+      Object.entries(createV1Rule()).filter(
+        ([k]) => k !== 'kokushi13DoubleYakuman'
+      )
+    );
+    const restoredMissing = restoreRule(
+      JSON.stringify({ version: 1, rule: missing })
+    );
+    expect(restoredMissing.rule.doubleYakuman).toBe(true);
+    expect(restoredMissing.issues.map(i => i.key)).toEqual(['doubleYakuman']);
+    expect(restoredMissing.reset).toBe(false);
+
+    const nonBoolean = restoreRule(
+      JSON.stringify({
+        version: 1,
+        rule: createV1Rule({ daisushiDoubleYakuman: 'yes' })
+      })
+    );
+    expect(nonBoolean.rule.doubleYakuman).toBe(true);
+    expect(nonBoolean.issues.map(i => i.key)).toEqual(['doubleYakuman']);
+
+    // v1 に新キーが紛れ込んでいても移行結果より優先させない
+    const polluted = migrateV1Rule(
+      createV1Rule({
+        kokushi13DoubleYakuman: false,
+        doubleYakuman: true,
+        localYaku: false,
+        localYakuSet: 'holojan'
+      })
+    );
+    expect(polluted.doubleYakuman).toBe(false);
+    expect(polluted.localYakuSet).toBe('none');
+  });
+
+  it('I196-S06: version が 3 や 0 のときは resetReason が version になる', () => {
+    for (const version of [3, 0]) {
+      const restored = restoreRule(
+        JSON.stringify({ version, rule: createCustomRule() })
+      );
+      expect(restored.reset).toBe(true);
+      expect(restored.resetReason).toBe('version');
+    }
+  });
+
+  it('I196-S07: serializeRule の出力は version が 2 で旧5キーを含まない', () => {
+    const serialized = serializeRule(createCustomRule());
+    const parsed = JSON.parse(serialized) as {
+      version: number;
+      rule: Record<string, unknown>;
+    };
+    expect(parsed.version).toBe(2);
+    expect(RULE_STORAGE_VERSION).toBe(2);
+    for (const oldKey of [
+      'kokushi13DoubleYakuman',
+      'suankoTankiDoubleYakuman',
+      'daisushiDoubleYakuman',
+      'pureChurenDoubleYakuman',
+      'localYaku'
+    ]) {
+      expect(oldKey in parsed.rule).toBe(false);
+    }
+  });
+
+  it('I196-S08: localYaku が欠落した v1 では localYakuSet 既定(none)と issue になる', () => {
+    const missingLocal = Object.fromEntries(
+      Object.entries(createV1Rule()).filter(([k]) => k !== 'localYaku')
+    );
+    const restored = restoreRule(
+      JSON.stringify({ version: 1, rule: missingLocal })
+    );
+    expect(restored.rule.localYakuSet).toBe('none');
+    expect(restored.issues.map(i => i.key)).toEqual(['localYakuSet']);
   });
 });

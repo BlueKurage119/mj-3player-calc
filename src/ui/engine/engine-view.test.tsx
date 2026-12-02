@@ -1069,7 +1069,7 @@ describe('受け入れ・向聴・ルールの表示 (Issue 190)', () => {
               ...DEFAULT_RULE,
               tsumoLoss: 'ron-split',
               kuitan: false,
-              localYaku: true,
+              localYakuSet: 'ichibangai',
               north: 'yakuhai'
             }
           }
@@ -1098,12 +1098,9 @@ describe('受け入れ・向聴・ルールの表示 (Issue 190)', () => {
             roundedMangan: true,
             accumlatedYakuman: false,
             doubleWindFu: 2,
-            localYaku: true,
+            localYakuSet: 'ichibangai',
             multipleYakuman: false,
-            kokushi13DoubleYakuman: false,
-            suankoTankiDoubleYakuman: false,
-            daisushiDoubleYakuman: false,
-            pureChurenDoubleYakuman: false
+            doubleYakuman: false
           }
         }
       })

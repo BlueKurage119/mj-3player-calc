@@ -1,11 +1,40 @@
+// @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { cleanup, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDefaultRule } from '../../core/rule';
 import { HelpTooltipScope } from './HelpTooltip';
 import { RuleSection } from './RuleSection';
 
+// happy-dom 21.x は HTMLElement.prototype.attachInternals 未実装のため、
+// Material Web (@material/web) の form-associated 要素がマウント時に呼ぶ最小シムを定義する
+if (
+  typeof HTMLElement !== 'undefined' &&
+  typeof HTMLElement.prototype.attachInternals !== 'function'
+) {
+  HTMLElement.prototype.attachInternals = function (): ElementInternals {
+    return {
+      form: null,
+      labels: [] as unknown as NodeList,
+      shadowRoot: this.shadowRoot,
+      states: new Set() as unknown as CustomStateSet,
+      validationMessage: '',
+      validity: {} as ValidityState,
+      willValidate: true,
+      checkValidity: () => true,
+      reportValidity: () => true,
+      setFormValue: () => {},
+      setValidity: () => {}
+    } as unknown as ElementInternals;
+  };
+}
+
 describe('D6-RuleSection (§4.1〜§4.3)', () => {
+  afterEach(() => {
+    cleanup();
+  });
   const defaultRule = createDefaultRule();
 
   it('D6-RuleSection-basic-and-preset: 基本5項目とプリセット行の初期表示 (段位戦ルール・ボタンdisabled)', () => {
@@ -105,7 +134,7 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
     expect(html5.includes('積み棒・供託・数え役満ほか2件')).toBe(true);
   });
 
-  it('D6-RuleSection-open-accordion: 開時にダブル役満の子見出し・補足・4項目およびhelpが8項目のみ出力される', () => {
+  it('D6-RuleSection-open-accordion: 開時にダブル役満スイッチ1項目が出力され旧4項目と子見出しが無く、helpが9項目のみ出力される', () => {
     const html = renderToStaticMarkup(
       <HelpTooltipScope>
         <RuleSection
@@ -120,31 +149,92 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
     // 理由: アコーディオン開時には副テキストが表示されないことを検証するため
     expect(html.includes('settings-accordion__summary-subtext')).toBe(false);
 
-    // 理由: ダブル役満の子セクション見出しと補足が表示されることを検証するため
-    expect(html.includes('ダブル役満</h4>')).toBe(true);
-    expect(html.includes('オフのときはシングル役満</p>')).toBe(true);
+    // 理由: ダブル役満が1つのスイッチ項目になり、旧4項目のスイッチと子セクション見出し・補足が出力されないことを検証するため
+    expect(html.includes('aria-label="ダブル役満"')).toBe(true);
+    expect(html.includes('ダブル役満</h4>')).toBe(false);
+    expect(html.includes('オフのときはシングル役満')).toBe(false);
+    for (const oldLabel of [
+      '国士無双十三面待ち',
+      '四暗刻単騎',
+      '大四喜',
+      '純正九蓮宝燈'
+    ]) {
+      expect(html.includes(`aria-label="${oldLabel}"`)).toBe(false);
+      expect(
+        html.includes(`<span class="settings-row__label">${oldLabel}</span>`)
+      ).toBe(false);
+    }
 
-    // 理由: ダブル役満4項目が短いラベルで表示されることを検証するため
-    expect(html.includes('国士無双十三面待ち')).toBe(true);
-    expect(html.includes('四暗刻単騎')).toBe(true);
-    expect(html.includes('大四喜')).toBe(true);
-    expect(html.includes('純正九蓮宝燈')).toBe(true);
+    // 理由: ローカル役がスイッチとして存在し、3値ボタン群が出ないことを検証するため
+    expect(html.includes('aria-label="ローカル役"')).toBe(true);
+    expect(html.includes('aria-label="ローカル役" role="radiogroup"')).toBe(
+      false
+    );
 
-    // 理由: help ツールチップが仕様の8項目 (赤ドラ・北の扱い・積み棒・供託・切り上げ満貫・役満の複合・オープン立直・ローカル役) のみ出力されることを検証するため
+    // 理由: help ツールチップが仕様の9項目 (赤ドラ・北の扱い・積み棒・供託・切り上げ満貫・役満の複合・ダブル役満・オープン立直・ローカル役) のみ出力されることを検証するため
     const helpMatches = html.match(/id="help-[^"]+"/g) ?? [];
-    expect(helpMatches).toHaveLength(8);
+    expect(helpMatches).toHaveLength(9);
     expect(html.includes('id="help-tsumoLoss"')).toBe(false);
     expect(html.includes('id="help-north"')).toBe(true);
-    expect(html.includes('id="help-localYaku"')).toBe(true);
+    expect(html.includes('id="help-localYakuSet"')).toBe(true);
     expect(html.includes('id="help-openRiichi"')).toBe(true);
     expect(html.includes('id="help-roundedMangan"')).toBe(true);
     expect(html.includes('id="help-multipleYakuman"')).toBe(true);
+    expect(html.includes('id="help-doubleYakuman"')).toBe(true);
     expect(html.includes('id="help-honbaPoint"')).toBe(true);
     expect(html.includes('id="help-depositPoint"')).toBe(true);
     expect(html.includes('id="help-red"')).toBe(true);
 
     // 理由: 連風牌の雀頭には help が無いことを検証するため
     expect(html.includes('id="help-doubleWindFu"')).toBe(false);
+  });
+
+  it('I196-RuleSection-localYakuSet-switch: ローカル役スイッチをオンにすると ichibangai、オフで none になる', () => {
+    const onRuleValueChange = vi.fn();
+    const { container, rerender } = render(
+      <HelpTooltipScope>
+        <RuleSection
+          rule={defaultRule}
+          initialOpen={true}
+          onResetToRanked={() => {}}
+          onRuleValueChange={onRuleValueChange}
+        />
+      </HelpTooltipScope>
+    );
+
+    const switchEl = container.querySelector(
+      'md-switch[aria-label="ローカル役"]'
+    ) as (HTMLElement & { selected: boolean }) | null;
+    expect(switchEl).not.toBeNull();
+    if (!switchEl) return;
+
+    expect(switchEl.selected).toBe(false);
+
+    // スイッチをオンにして change イベントを発火
+    switchEl.selected = true;
+    switchEl.dispatchEvent(new Event('change'));
+    expect(onRuleValueChange).toHaveBeenCalledWith(
+      'localYakuSet',
+      'ichibangai'
+    );
+
+    // ichibangai 状態で再描画し、オフにして change イベントを発火
+    onRuleValueChange.mockClear();
+    rerender(
+      <HelpTooltipScope>
+        <RuleSection
+          rule={{ ...defaultRule, localYakuSet: 'ichibangai' }}
+          initialOpen={true}
+          onResetToRanked={() => {}}
+          onRuleValueChange={onRuleValueChange}
+        />
+      </HelpTooltipScope>
+    );
+    expect(switchEl.selected).toBe(true);
+
+    switchEl.selected = false;
+    switchEl.dispatchEvent(new Event('change'));
+    expect(onRuleValueChange).toHaveBeenCalledWith('localYakuSet', 'none');
   });
 
   it('D6-RuleSection-choice-buttons: 赤ドラ・北の扱い・連風牌の雀頭はボタン群、ツモ損は現在値つきのダイアログ行で出力される', () => {
@@ -208,10 +298,7 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
   });
 
   it('D6-RuleSection-accordion-css: display を指定する .settings-accordion__content が [hidden] で非表示に上書きされる', () => {
-    const css = readFileSync(
-      new URL('./settings.css', import.meta.url),
-      'utf8'
-    );
+    const css = readFileSync(path.resolve(__dirname, 'settings.css'), 'utf8');
     // 理由: hidden 属性が display:flex に負けて閉じても表示され続ける不具合を検知するため
     expect(
       /\.settings-accordion__content\[hidden\]\s*\{[^}]*display:\s*none/.test(

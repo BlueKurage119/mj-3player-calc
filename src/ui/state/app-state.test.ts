@@ -1522,7 +1522,7 @@ describe('D5: 状況入力の reducer と結果連動 (C5〜C8, C13)', () => {
   });
 
   it('D5-C7: reducer: set-situation', () => {
-    const defaultRule = createDefaultRule(); // ippatsu: true, localYaku: false
+    const defaultRule = createDefaultRule(); // ippatsu: true, localYakuSet: 'none'
     const initial = createInitialState(defaultRule); // riichi: 'none'
 
     // 1. 立直なしで ippatsu=true は無視(同一 state)
@@ -1533,7 +1533,7 @@ describe('D5: 状況入力の reducer と結果連動 (C5〜C8, C13)', () => {
     });
     expect(ignoreIppatsu).toBe(initial);
 
-    // 2. localYaku=false で 燕返し true は無視(同一 state)
+    // 2. localYakuSet='none' で 燕返し true は無視(同一 state)
     const ignoreTsubame = appReducer(initial, {
       type: 'set-situation',
       key: 'tsubameGaeshi',
@@ -1573,7 +1573,7 @@ describe('D5: 状況入力の reducer と結果連動 (C5〜C8, C13)', () => {
       ...createDefaultRule(),
       openRiichi: true,
       ippatsu: true,
-      localYaku: true
+      localYakuSet: 'ichibangai' as const
     };
     const initial = createInitialState(ruleAll);
     const stateWithYaku: AppState = {
@@ -1626,8 +1626,8 @@ describe('D5: 状況入力の reducer と結果連動 (C5〜C8, C13)', () => {
     });
     expect(sRestoreIppatsu.handOptions.ippatsu).toBe(false);
 
-    // 3. localYaku 偽で 燕返し・槓振り false、真に戻しても false のまま
-    const ruleNoLocal = { ...ruleAll, localYaku: false };
+    // 3. localYakuSet='none' で 燕返し・槓振り false、'ichibangai' に戻しても false のまま
+    const ruleNoLocal = { ...ruleAll, localYakuSet: 'none' as const };
     const sNoLocal = appReducer(stateWithYaku, {
       type: 'set-rule',
       rule: ruleNoLocal
@@ -2250,7 +2250,10 @@ describe('D5: 状況入力の reducer と結果連動 (C5〜C8, C13)', () => {
     });
 
     it('F1-2-9: table・handOptions・rule・screen・sheetMode は維持される', () => {
-      const rule = { ...createDefaultRule(), localYaku: true };
+      const rule = {
+        ...createDefaultRule(),
+        localYakuSet: 'ichibangai' as const
+      };
       const base = createInitialState(rule);
       const customState: AppState = {
         ...base,

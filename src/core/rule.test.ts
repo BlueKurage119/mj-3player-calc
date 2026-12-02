@@ -4,32 +4,31 @@ import {
   DEPOSIT_POINT_MIN,
   DEPOSIT_POINT_STEP,
   DEFAULT_ACCUMLATED_YAKUMAN,
-  DEFAULT_DAISUSHI_DOUBLE_YAKUMAN,
   DEFAULT_DEPOSIT_POINT,
+  DEFAULT_DOUBLE_YAKUMAN,
   DEFAULT_DOUBLE_WIND_FU,
   DEFAULT_HONBA_POINT,
   DEFAULT_IPPATSU,
-  DEFAULT_KOKUSHI13_DOUBLE_YAKUMAN,
   DEFAULT_KUITAN,
-  DEFAULT_LOCAL_YAKU,
+  DEFAULT_LOCAL_YAKU_SET,
   DEFAULT_MULTIPLE_YAKUMAN,
   DEFAULT_NORTH,
   DEFAULT_OPEN_RIICHI,
-  DEFAULT_PURE_CHUREN_DOUBLE_YAKUMAN,
   DEFAULT_RED,
   DEFAULT_ROUNDED_MANGAN,
   DEFAULT_RULE,
-  DEFAULT_SUANKO_TANKI_DOUBLE_YAKUMAN,
   DEFAULT_TSUMO_LOSS,
   HONBA_POINT_MAX,
   HONBA_POINT_MIN,
   HONBA_POINT_STEP,
+  LOCAL_YAKU_SETS,
   type Rule,
   type RuleIssueKey,
   compareRules,
   createDefaultRule,
   isValidRule,
   redCountOf,
+  usesIchibangaiYaku,
   validateRule
 } from './rule';
 import { RULE_ITEMS } from './rule-items';
@@ -44,19 +43,16 @@ const ALL_RULE_KEYS: readonly RuleIssueKey[] = [
   'doubleWindFu',
   'accumlatedYakuman',
   'multipleYakuman',
-  'kokushi13DoubleYakuman',
-  'suankoTankiDoubleYakuman',
-  'daisushiDoubleYakuman',
-  'pureChurenDoubleYakuman',
+  'doubleYakuman',
   'north',
   'tsumoLoss',
-  'localYaku',
+  'localYakuSet',
   'openRiichi'
 ];
 
 describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
   // 出典: mahjong-rules.md の各節の太字(所定値)
-  test('B1-R01: DEFAULT_RULE の全17項目が仕様の所定値と一致する', () => {
+  test('B1-R01: DEFAULT_RULE の全14項目が仕様の所定値と一致する', () => {
     expect(DEFAULT_RULE.red).toBe(DEFAULT_RED);
     expect(DEFAULT_RULE.red).toBe(1);
     expect(DEFAULT_RULE.honbaPoint).toBe(DEFAULT_HONBA_POINT);
@@ -75,31 +71,17 @@ describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
     expect(DEFAULT_RULE.accumlatedYakuman).toBe(true);
     expect(DEFAULT_RULE.multipleYakuman).toBe(DEFAULT_MULTIPLE_YAKUMAN);
     expect(DEFAULT_RULE.multipleYakuman).toBe(true);
-    expect(DEFAULT_RULE.kokushi13DoubleYakuman).toBe(
-      DEFAULT_KOKUSHI13_DOUBLE_YAKUMAN
-    );
-    expect(DEFAULT_RULE.kokushi13DoubleYakuman).toBe(true);
-    expect(DEFAULT_RULE.suankoTankiDoubleYakuman).toBe(
-      DEFAULT_SUANKO_TANKI_DOUBLE_YAKUMAN
-    );
-    expect(DEFAULT_RULE.suankoTankiDoubleYakuman).toBe(true);
-    expect(DEFAULT_RULE.daisushiDoubleYakuman).toBe(
-      DEFAULT_DAISUSHI_DOUBLE_YAKUMAN
-    );
-    expect(DEFAULT_RULE.daisushiDoubleYakuman).toBe(true);
-    expect(DEFAULT_RULE.pureChurenDoubleYakuman).toBe(
-      DEFAULT_PURE_CHUREN_DOUBLE_YAKUMAN
-    );
-    expect(DEFAULT_RULE.pureChurenDoubleYakuman).toBe(true);
+    expect(DEFAULT_RULE.doubleYakuman).toBe(DEFAULT_DOUBLE_YAKUMAN);
+    expect(DEFAULT_RULE.doubleYakuman).toBe(true);
     expect(DEFAULT_RULE.north).toBe(DEFAULT_NORTH);
     expect(DEFAULT_RULE.north).toBe('nukidora');
     expect(DEFAULT_RULE.tsumoLoss).toBe(DEFAULT_TSUMO_LOSS);
     expect(DEFAULT_RULE.tsumoLoss).toBe('loss');
-    expect(DEFAULT_RULE.localYaku).toBe(DEFAULT_LOCAL_YAKU);
-    expect(DEFAULT_RULE.localYaku).toBe(false);
+    expect(DEFAULT_RULE.localYakuSet).toBe(DEFAULT_LOCAL_YAKU_SET);
+    expect(DEFAULT_RULE.localYakuSet).toBe('none');
     expect(DEFAULT_RULE.openRiichi).toBe(DEFAULT_OPEN_RIICHI);
     expect(DEFAULT_RULE.openRiichi).toBe(false);
-    expect(Object.keys(DEFAULT_RULE).length).toBe(17);
+    expect(Object.keys(DEFAULT_RULE).length).toBe(14);
   });
 
   // 出典: 設計書 §4.1
@@ -110,7 +92,7 @@ describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
   });
 
   // 出典: 設計書 §4.1・§5.1
-  test('B1-R03: compareRules: DEFAULT_RULE から1項目だけ変えた17通りがすべて false、同値なら true', () => {
+  test('B1-R03: compareRules: DEFAULT_RULE から1項目だけ変えた14通りがすべて false、同値なら true', () => {
     expect(compareRules(DEFAULT_RULE, { ...DEFAULT_RULE })).toBe(true);
 
     const mutations: Record<keyof Rule, Rule> = {
@@ -123,25 +105,10 @@ describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
       doubleWindFu: { ...DEFAULT_RULE, doubleWindFu: 2 },
       accumlatedYakuman: { ...DEFAULT_RULE, accumlatedYakuman: false },
       multipleYakuman: { ...DEFAULT_RULE, multipleYakuman: false },
-      kokushi13DoubleYakuman: {
-        ...DEFAULT_RULE,
-        kokushi13DoubleYakuman: false
-      },
-      suankoTankiDoubleYakuman: {
-        ...DEFAULT_RULE,
-        suankoTankiDoubleYakuman: false
-      },
-      daisushiDoubleYakuman: {
-        ...DEFAULT_RULE,
-        daisushiDoubleYakuman: false
-      },
-      pureChurenDoubleYakuman: {
-        ...DEFAULT_RULE,
-        pureChurenDoubleYakuman: false
-      },
+      doubleYakuman: { ...DEFAULT_RULE, doubleYakuman: false },
       north: { ...DEFAULT_RULE, north: 'yakuhai' },
       tsumoLoss: { ...DEFAULT_RULE, tsumoLoss: 'north-split' },
-      localYaku: { ...DEFAULT_RULE, localYaku: true },
+      localYakuSet: { ...DEFAULT_RULE, localYakuSet: 'ichibangai' },
       openRiichi: { ...DEFAULT_RULE, openRiichi: true }
     };
 
@@ -204,7 +171,9 @@ describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
       },
       { key: 'tsumoLoss', rule: { ...DEFAULT_RULE, tsumoLoss: 'x' } },
       { key: 'doubleWindFu', rule: { ...DEFAULT_RULE, doubleWindFu: 3 } },
+      { key: 'doubleYakuman', rule: { ...DEFAULT_RULE, doubleYakuman: 1 } },
       { key: 'north', rule: { ...DEFAULT_RULE, north: 'x' } },
+      { key: 'localYakuSet', rule: { ...DEFAULT_RULE, localYakuSet: 'foo' } },
       { key: 'ippatsu', rule: { ...DEFAULT_RULE, ippatsu: 1 } }
     ];
 
@@ -214,7 +183,7 @@ describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
       expect(issues[0]?.key).toBe(key);
     }
 
-    // 項目欠落: 17項目それぞれ欠落させた場合に該当keyのissueが1件
+    // 項目欠落: 14項目それぞれ欠落させた場合に該当keyのissueが1件
     for (const key of ALL_RULE_KEYS) {
       const copy = { ...DEFAULT_RULE } as Record<string, unknown>;
       delete copy[key];
@@ -227,21 +196,27 @@ describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
     const nonObjectCases = [null, [], 42, 'x'];
     for (const invalid of nonObjectCases) {
       const issues = validateRule(invalid);
-      expect(issues.length).toBe(17);
+      expect(issues.length).toBe(14);
       const keys = issues.map(i => i.key).sort();
       expect(keys).toEqual([...ALL_RULE_KEYS].sort());
     }
   });
 
-  // 出典: 設計書 §4.7・§5.1
-  test('B1-R08: RULE_ITEMS の全17キー一致・defaultValue一致・範囲定数一致', () => {
+  // 出典: 設計書 §4.7・§5.1 (Issue #196 で14項目へ縮退)
+  test('B1-R08: RULE_ITEMS の全14キー一致・defaultValue一致・範囲定数一致', () => {
     const itemKeys = RULE_ITEMS.map(i => i.key);
-    expect(itemKeys.length).toBe(17);
-    expect(new Set(itemKeys).size).toBe(17);
+    expect(itemKeys.length).toBe(14);
+    expect(new Set(itemKeys).size).toBe(14);
     expect(itemKeys.slice().sort()).toEqual([...ALL_RULE_KEYS].sort());
 
     for (const item of RULE_ITEMS) {
-      expect(item.defaultValue).toBe(DEFAULT_RULE[item.key]);
+      if (item.key === 'localYakuSet') {
+        expect(item.defaultValue).toBe(
+          DEFAULT_RULE.localYakuSet === 'ichibangai'
+        );
+      } else {
+        expect(item.defaultValue).toBe(DEFAULT_RULE[item.key]);
+      }
       if (item.key === 'honbaPoint' && item.kind === 'number') {
         expect(item.min).toBe(HONBA_POINT_MIN);
         expect(item.max).toBe(HONBA_POINT_MAX);
@@ -264,5 +239,39 @@ describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
     expect(redCountOf(2, 's')).toBe(2);
     expect(redCountOf(2, 'm')).toBe(0);
     expect(redCountOf(2, 'z')).toBe(0);
+  });
+});
+
+describe('I196: ルール項目の縮退 (I196-R01〜R03)', () => {
+  test('I196-R01: LOCAL_YAKU_SETS と usesIchibangaiYaku が仕様どおりに動作する', () => {
+    expect(LOCAL_YAKU_SETS).toEqual(['none', 'ichibangai', 'holojan']);
+    expect(usesIchibangaiYaku({ localYakuSet: 'ichibangai' })).toBe(true);
+    expect(usesIchibangaiYaku({ localYakuSet: 'none' })).toBe(false);
+    expect(usesIchibangaiYaku({ localYakuSet: 'holojan' })).toBe(false);
+  });
+
+  test('I196-R02: validateRule は localYakuSet の全3値を通し、未知キー(旧キー等)を無視する', () => {
+    for (const set of LOCAL_YAKU_SETS) {
+      expect(validateRule({ ...DEFAULT_RULE, localYakuSet: set })).toEqual([]);
+    }
+    expect(
+      validateRule({
+        ...DEFAULT_RULE,
+        [['local', 'Yaku'].join('')]: true,
+        [['kokushi13', 'DoubleYakuman'].join('')]: false
+      })
+    ).toEqual([]);
+  });
+
+  test('I196-R03: compareRules は localYakuSet の3値をそれぞれ区別する', () => {
+    const noneRule: Rule = { ...DEFAULT_RULE, localYakuSet: 'none' };
+    const ichibangaiRule: Rule = {
+      ...DEFAULT_RULE,
+      localYakuSet: 'ichibangai'
+    };
+    const holojanRule: Rule = { ...DEFAULT_RULE, localYakuSet: 'holojan' };
+    expect(compareRules(noneRule, ichibangaiRule)).toBe(false);
+    expect(compareRules(noneRule, holojanRule)).toBe(false);
+    expect(compareRules(ichibangaiRule, holojanRule)).toBe(false);
   });
 });

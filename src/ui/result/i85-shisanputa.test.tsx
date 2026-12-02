@@ -39,7 +39,7 @@ const defaultOptions: HandOptions = {
 
 const localRule: Rule = {
   ...DEFAULT_RULE,
-  localYaku: true
+  localYakuSet: 'ichibangai'
 };
 
 const parseTiles = (s: string): Tile[] => {

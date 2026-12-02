@@ -370,8 +370,11 @@ describe('B1: ルール効果と計算結果の検証 (rule-effects)', () => {
       haitei: true
     };
 
-    // 所定値 (localYaku: true, ippatsu: true)
-    const ruleLocal = { ...createDefaultRule(), localYaku: true };
+    // 所定値 (localYakuSet: 'ichibangai', ippatsu: true)
+    const ruleLocal: Rule = {
+      ...createDefaultRule(),
+      localYakuSet: 'ichibangai'
+    };
     const actualLocal = getHoraYakuMap(input, options, ruleLocal, 'tsumo');
     expect(actualLocal).toEqual({
       'double-riichi': 2,
@@ -381,10 +384,10 @@ describe('B1: ルール効果と計算結果の検証 (rule-effects)', () => {
       'red-dora': 1
     });
 
-    // localYaku: true かつ ippatsu: false -> 石の上にも三年のみ
-    const ruleLocalNoIppatsu = {
+    // localYakuSet: 'ichibangai' かつ ippatsu: false -> 石の上にも三年のみ
+    const ruleLocalNoIppatsu: Rule = {
       ...createDefaultRule(),
-      localYaku: true,
+      localYakuSet: 'ichibangai',
       ippatsu: false
     };
     const actualIshinoUe = getHoraYakuMap(

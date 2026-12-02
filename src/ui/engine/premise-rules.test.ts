@@ -56,12 +56,10 @@ describe('premiseRuleLabels (Issue 190)', () => {
       { roundedMangan: true },
       { accumlatedYakuman: false },
       { doubleWindFu: 2 },
-      { localYaku: true },
+      { localYakuSet: 'ichibangai' },
+      { localYakuSet: 'holojan' },
       { multipleYakuman: false },
-      { kokushi13DoubleYakuman: false },
-      { suankoTankiDoubleYakuman: false },
-      { daisushiDoubleYakuman: false },
-      { pureChurenDoubleYakuman: false }
+      { doubleYakuman: false }
     ];
     for (const change of changes) {
       expect(
@@ -87,14 +85,11 @@ describe('premiseRuleLabels (Issue 190)', () => {
       roundedMangan: true,
       accumlatedYakuman: false,
       doubleWindFu: 2,
-      localYaku: true
+      localYakuSet: 'ichibangai'
     } as const;
     const yakumanOff = {
       multipleYakuman: false,
-      kokushi13DoubleYakuman: false,
-      suankoTankiDoubleYakuman: false,
-      daisushiDoubleYakuman: false,
-      pureChurenDoubleYakuman: false
+      doubleYakuman: false
     } as const;
     let count = 0;
     for (const red of [0, 1, 2] as const) {
@@ -130,7 +125,7 @@ describe('premiseRuleLabels (Issue 190)', () => {
         roundedMangan: true,
         accumlatedYakuman: false,
         doubleWindFu: 2,
-        localYaku: true,
+        localYakuSet: 'ichibangai',
         multipleYakuman: false,
         north: 'yakuhai'
       }).map(x => x.label)

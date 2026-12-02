@@ -62,13 +62,10 @@ const defaultRule: Rule = {
   doubleWindFu: 4,
   accumlatedYakuman: true,
   multipleYakuman: true,
-  kokushi13DoubleYakuman: true,
-  suankoTankiDoubleYakuman: true,
-  daisushiDoubleYakuman: true,
-  pureChurenDoubleYakuman: true,
+  doubleYakuman: true,
   north: 'nukidora',
   tsumoLoss: 'loss',
-  localYaku: true,
+  localYakuSet: 'ichibangai',
   openRiichi: true
 };
 
@@ -514,7 +511,7 @@ describe('A6: ローカル役とオープンリーチ', () => {
     expect(computeBasePoint(ronHora, defaultRule)).toBe(8000);
   });
 
-  test('A6-L17: 純正緑一色の判定 (發なし緑一色で役満2、localYaku=falseなら通常緑一色役満1)', () => {
+  test('A6-L17: 純正緑一色の判定 (發なし緑一色で役満2、localYakuSet=noneなら通常緑一色役満1)', () => {
     // 出典: 役の成否・飜数は mahjong-rules.md §4.2・§4.2.1、符・基本点は手計算(Wikipedia『麻雀の得点計算』の式、mahjong-rules.md §6)
     const hand = parseTiles('234s234s666s888s4s');
     const horaTile = parseSingleTile('4s');
@@ -530,8 +527,8 @@ describe('A6: ローカル役とオープンリーチ', () => {
     ]);
     expect(computeBasePoint(ronHora, defaultRule)).toBe(16000);
 
-    // localYaku = false のときは通常の緑一色 (役満1)
-    const ruleOff: Rule = { ...defaultRule, localYaku: false };
+    // localYakuSet = 'none' のときは通常の緑一色 (役満1)
+    const ruleOff: Rule = { ...defaultRule, localYakuSet: 'none' };
     const resOff = generateResult(
       defaultTable,
       { hand, melds: [], dora: [], nuki: 0 },
@@ -927,8 +924,8 @@ describe('A6: ローカル役とオープンリーチ', () => {
     const parentTable: Table = { ...defaultTable, seat: 'east' };
     const options: HandOptions = { ...defaultOptions, tenho: true };
 
-    // kokushi13DoubleYakuman = true
-    const ruleDouble = { ...defaultRule, kokushi13DoubleYakuman: true };
+    // doubleYakuman = true
+    const ruleDouble = { ...defaultRule, doubleYakuman: true };
     const resDouble = generateResult(
       parentTable,
       { hand, melds: [], dora: [], nuki: 0 },
@@ -941,8 +938,8 @@ describe('A6: ローカル役とオープンリーチ', () => {
       { type: 'yakuman', name: 'tenho', point: 1 }
     ]);
 
-    // kokushi13DoubleYakuman = false
-    const ruleSingle = { ...defaultRule, kokushi13DoubleYakuman: false };
+    // doubleYakuman = false
+    const ruleSingle = { ...defaultRule, doubleYakuman: false };
     const resSingle = generateResult(
       parentTable,
       { hand, melds: [], dora: [], nuki: 0 },
@@ -963,7 +960,7 @@ describe('A6: ローカル役とオープンリーチ', () => {
     const parentTable: Table = { ...defaultTable, seat: 'east' };
     const options: HandOptions = { ...defaultOptions, tenho: true };
 
-    const ruleDouble = { ...defaultRule, pureChurenDoubleYakuman: true };
+    const ruleDouble = { ...defaultRule, doubleYakuman: true };
     const resDouble = generateResult(
       parentTable,
       { hand, melds: [], dora: [], nuki: 0 },
@@ -976,7 +973,7 @@ describe('A6: ローカル役とオープンリーチ', () => {
       { type: 'yakuman', name: 'tenho', point: 1 }
     ]);
 
-    const ruleSingle = { ...defaultRule, pureChurenDoubleYakuman: false };
+    const ruleSingle = { ...defaultRule, doubleYakuman: false };
     const resSingle = generateResult(
       parentTable,
       { hand, melds: [], dora: [], nuki: 0 },
@@ -997,7 +994,7 @@ describe('A6: ローカル役とオープンリーチ', () => {
     const parentTable: Table = { ...defaultTable, seat: 'east' };
     const options: HandOptions = { ...defaultOptions, tenho: true };
 
-    const ruleDouble = { ...defaultRule, suankoTankiDoubleYakuman: true };
+    const ruleDouble = { ...defaultRule, doubleYakuman: true };
     const resDouble = generateResult(
       parentTable,
       { hand, melds: [], dora: [], nuki: 0 },
@@ -1010,7 +1007,7 @@ describe('A6: ローカル役とオープンリーチ', () => {
       { type: 'yakuman', name: 'tenho', point: 1 }
     ]);
 
-    const ruleSingle = { ...defaultRule, suankoTankiDoubleYakuman: false };
+    const ruleSingle = { ...defaultRule, doubleYakuman: false };
     const resSingle = generateResult(
       parentTable,
       { hand, melds: [], dora: [], nuki: 0 },
@@ -1068,12 +1065,12 @@ describe('A6: ローカル役とオープンリーチ', () => {
     ]);
   });
 
-  test('A6-T05: 天和off時の確認 (従来どおりの通常役満、localYakuによらない)', () => {
+  test('A6-T05: 天和off時の確認 (従来どおりの通常役満、localYakuSetによらない)', () => {
     // 出典: 役の成否・飜数は mahjong-rules.md §4.2・§4.2.1、符・基本点は手計算(Wikipedia『麻雀の得点計算』の式、mahjong-rules.md §6)
     const parentTable: Table = { ...defaultTable, seat: 'east' };
 
-    for (const localYaku of [true, false]) {
-      const rule = { ...defaultRule, localYaku };
+    for (const localYakuSet of ['ichibangai', 'none'] as const) {
+      const rule: Rule = { ...defaultRule, localYakuSet };
 
       // 国士単騎
       const resK = generateResult(
@@ -1156,7 +1153,7 @@ describe('A6: ローカル役とオープンリーチ', () => {
     expect(computeBasePoint(ronHora, defaultRule)).toBe(1280);
   });
 
-  test('A6-O03: openRiichi有効・localYaku無効でのオープン立直 (ローカル役設定と独立)', () => {
+  test('A6-O03: openRiichi有効・localYakuSet=noneでのオープン立直 (ローカル役設定と独立)', () => {
     // 出典: 役の成否・飜数は mahjong-rules.md §4.2・§4.2.1、符・基本点は手計算(Wikipedia『麻雀の得点計算』の式、mahjong-rules.md §6)
     const hand = parseTiles('234p567p345s678s9s');
     const horaTile = parseSingleTile('9s');
@@ -1166,7 +1163,7 @@ describe('A6: ローカル役とオープンリーチ', () => {
     };
     const rule: Rule = {
       ...defaultRule,
-      localYaku: false,
+      localYakuSet: 'none',
       openRiichi: true
     };
     const res = generateResult(
@@ -1406,10 +1403,10 @@ describe('A6: ローカル役とオープンリーチ', () => {
   ];
 
   test.each(testCasesL01toL29)(
-    'A6-R02: localYaku=false 時にローカル役が現れない ($id)',
+    'A6-R02: localYakuSet=none 時にローカル役が現れない ($id)',
     ({ hand, melds, options }) => {
       // 出典: 役の成否・飜数は mahjong-rules.md §4.2・§4.2.1、符・基本点は手計算(Wikipedia『麻雀の得点計算』の式、mahjong-rules.md §6)
-      const ruleOff: Rule = { ...defaultRule, localYaku: false };
+      const ruleOff: Rule = { ...defaultRule, localYakuSet: 'none' };
       const res = generateResult(
         defaultTable,
         { hand: parseTiles(hand), melds, dora: [], nuki: 0 },
@@ -1427,10 +1424,10 @@ describe('A6: ローカル役とオープンリーチ', () => {
   );
 
   test.each(testCasesL01toL29)(
-    'A6-R03: localYaku=false 時に状況入力(tsubameGaeshi/kanFuri)が無視される ($id)',
+    'A6-R03: localYakuSet=none 時に状況入力(tsubameGaeshi/kanFuri)が無視される ($id)',
     ({ hand, melds, options }) => {
       // 出典: 役の成否・飜数は mahjong-rules.md §4.2・§4.2.1、符・基本点は手計算(Wikipedia『麻雀の得点計算』の式、mahjong-rules.md §6)
-      const ruleOff: Rule = { ...defaultRule, localYaku: false };
+      const ruleOff: Rule = { ...defaultRule, localYakuSet: 'none' };
       const resWithOptions = generateResult(
         defaultTable,
         { hand: parseTiles(hand), melds, dora: [], nuki: 0 },
@@ -1447,10 +1444,11 @@ describe('A6: ローカル役とオープンリーチ', () => {
     }
   );
 
-  test('A6-R04: compareRules が localYaku と openRiichi を区別する', () => {
+  test('A6-R04: compareRules が localYakuSet と openRiichi を区別する', () => {
     // 出典: 役の成否・飜数は mahjong-rules.md §4.2・§4.2.1、符・基本点は手計算(Wikipedia『麻雀の得点計算』の式、mahjong-rules.md §6)
     const base = defaultRule;
-    expect(compareRules(base, { ...base, localYaku: !base.localYaku })).toBe(
+    expect(compareRules(base, { ...base, localYakuSet: 'none' })).toBe(false);
+    expect(compareRules(base, { ...base, localYakuSet: 'holojan' })).toBe(
       false
     );
     expect(compareRules(base, { ...base, openRiichi: !base.openRiichi })).toBe(
@@ -1633,13 +1631,13 @@ describe('I85: 十三不搭のチャンス・成立メッセージ判定', () =>
     ).toMatchObject({ kind: 'chance' });
   });
 
-  test('I85-C-07: 13枚チャンス形で localYaku=false のときは null を返す', () => {
+  test('I85-C-07: 13枚チャンス形で localYakuSet=none のときは null を返す', () => {
     expect(
       shisanputaNotice(
         eastTable,
         makeInput('19m147p147s12345z'),
         defaultOptions,
-        { ...defaultRule, localYaku: false }
+        { ...defaultRule, localYakuSet: 'none' }
       )
     ).toBeNull();
   });
@@ -1723,13 +1721,13 @@ describe('I85: 十三不搭のチャンス・成立メッセージ判定', () =>
     ).toBeNull();
   });
 
-  test('I85-C-15: 14枚成立形で localYaku=false のときは null を返す', () => {
+  test('I85-C-15: 14枚成立形で localYakuSet=none のときは null を返す', () => {
     expect(
       shisanputaNotice(
         eastTable,
         makeInput('19m147p147s123455z'),
         defaultOptions,
-        { ...defaultRule, localYaku: false }
+        { ...defaultRule, localYakuSet: 'none' }
       )
     ).toBeNull();
   });
@@ -1843,5 +1841,117 @@ describe('I85: 十三不搭のチャンス・成立メッセージ判定', () =>
       0
     );
     expect(a.reduce((sum, x) => sum + x.count, 0)).toBe(expected);
+  });
+});
+
+describe('I196: ダブル役満の統合と localYakuSet (I196-D01〜D06・I196-H01)', () => {
+  // 出典: docs/mahjong-rules.md §3.3・§4.2
+  test.each([
+    {
+      id: 'I196-D01',
+      label: '国士無双十三面待ち',
+      hand: '19m19p19s1234567z',
+      tile: '7z',
+      yakuName: 'kokushi-13'
+    },
+    {
+      id: 'I196-D02',
+      label: '四暗刻単騎',
+      hand: '111p222p333s444s1z',
+      tile: '1z',
+      yakuName: 'suanko-tanki'
+    },
+    {
+      id: 'I196-D03',
+      label: '純正九蓮宝燈',
+      hand: '1112345678999p',
+      tile: '5p',
+      yakuName: 'pure-churen'
+    },
+    {
+      id: 'I196-D04',
+      label: '大四喜',
+      hand: '222z333z444z5p',
+      melds: [{ type: 'pon' as const, tile: parseSingleTile('1z') }],
+      tile: '5p',
+      yakuName: 'daisushi'
+    },
+    {
+      id: 'I196-D05',
+      label: '純正緑一色',
+      hand: '234s234s666s888s4s',
+      tile: '4s',
+      yakuName: 'junsei-ryuiso'
+    },
+    {
+      id: 'I196-D06',
+      label: '大七星',
+      hand: '1122334455667z',
+      tile: '7z',
+      yakuName: 'daichisei'
+    }
+  ])(
+    '$id: $label が doubleYakuman=true で point 2、false で point 1 になる',
+    ({ hand, melds, tile, yakuName }) => {
+      const horaTile = parseSingleTile(tile);
+      const resDouble = generateResult(
+        defaultTable,
+        { hand: parseTiles(hand), melds: melds ?? [], dora: [], nuki: 0 },
+        defaultOptions,
+        { ...defaultRule, doubleYakuman: true, localYakuSet: 'ichibangai' }
+      );
+      const ronDouble = getHoraBy(resDouble, horaTile, 'ron');
+      expect(ronDouble.yaku).toEqual([
+        { type: 'yakuman', name: yakuName, point: 2 }
+      ]);
+
+      const resSingle = generateResult(
+        defaultTable,
+        { hand: parseTiles(hand), melds: melds ?? [], dora: [], nuki: 0 },
+        defaultOptions,
+        { ...defaultRule, doubleYakuman: false, localYakuSet: 'ichibangai' }
+      );
+      const ronSingle = getHoraBy(resSingle, horaTile, 'ron');
+      expect(ronSingle.yaku).toEqual([
+        { type: 'yakuman', name: yakuName, point: 1 }
+      ]);
+    }
+  );
+
+  test('I196-H01: localYakuSet=holojan のときは一番街セットのローカル役が付かない', () => {
+    // 出典: docs/mahjong-rules.md §4.2 (Issue #196: holojan の中身は #197 まで未実装)
+    const ruleHolojan: Rule = { ...defaultRule, localYakuSet: 'holojan' };
+
+    // 純正緑一色にならず通常の緑一色になる
+    const resRyuiso = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('234s234s666s888s4s'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      defaultOptions,
+      ruleHolojan
+    );
+    const ronRyuiso = getHoraBy(resRyuiso, parseSingleTile('4s'), 'ron');
+    expect(ronRyuiso.yaku).toEqual([
+      { type: 'yakuman', name: 'ryuiso', point: 1 }
+    ]);
+
+    // 燕返しが無効
+    const resTsubame = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('234p567p345s678s9s'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      { ...defaultOptions, tsubameGaeshi: true },
+      ruleHolojan
+    );
+    const ronTsubame = getHoraBy(resTsubame, parseSingleTile('9s'), 'ron');
+    expect(ronTsubame.yaku).toEqual([]);
   });
 });

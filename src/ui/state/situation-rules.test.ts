@@ -71,11 +71,15 @@ describe('situation-rules (D5)', () => {
   });
 
   it('D5-C2: isSituationKeyVisible/Enabled を rule と riichi で網羅する', () => {
-    const defaultRule = createDefaultRule(); // ippatsu: true, localYaku: false, openRiichi: false
+    const defaultRule = createDefaultRule(); // ippatsu: true, localYakuSet: 'none', openRiichi: false
     const customRule = {
       ...defaultRule,
       ippatsu: false,
-      localYaku: true
+      localYakuSet: 'ichibangai' as const
+    };
+    const holojanRule = {
+      ...defaultRule,
+      localYakuSet: 'holojan' as const
     };
 
     // isSituationKeyVisible
@@ -84,8 +88,10 @@ describe('situation-rules (D5)', () => {
 
     expect(isSituationKeyVisible('tsubameGaeshi', defaultRule)).toBe(false);
     expect(isSituationKeyVisible('tsubameGaeshi', customRule)).toBe(true);
+    expect(isSituationKeyVisible('tsubameGaeshi', holojanRule)).toBe(false);
     expect(isSituationKeyVisible('kanFuri', defaultRule)).toBe(false);
     expect(isSituationKeyVisible('kanFuri', customRule)).toBe(true);
+    expect(isSituationKeyVisible('kanFuri', holojanRule)).toBe(false);
 
     for (const key of ['rinshan', 'chankan', 'haitei', 'tenho'] as const) {
       expect(isSituationKeyVisible(key, defaultRule)).toBe(true);
@@ -105,15 +111,19 @@ describe('situation-rules (D5)', () => {
       false
     );
 
-    // localYaku 役
+    // localYakuSet 役
     expect(isSituationKeyEnabled('tsubameGaeshi', optsNone, defaultRule)).toBe(
       false
     );
     expect(isSituationKeyEnabled('tsubameGaeshi', optsNone, customRule)).toBe(
       true
     );
+    expect(isSituationKeyEnabled('tsubameGaeshi', optsNone, holojanRule)).toBe(
+      false
+    );
     expect(isSituationKeyEnabled('kanFuri', optsNone, defaultRule)).toBe(false);
     expect(isSituationKeyEnabled('kanFuri', optsNone, customRule)).toBe(true);
+    expect(isSituationKeyEnabled('kanFuri', optsNone, holojanRule)).toBe(false);
 
     // 常時有効な偶然役
     for (const key of ['rinshan', 'chankan', 'haitei', 'tenho'] as const) {
@@ -122,9 +132,16 @@ describe('situation-rules (D5)', () => {
     }
   });
 
-  it('D5-C3: tenhoLabel を seat(東・南・西) × localYaku(真偽) で検証する', () => {
-    const defaultRule = createDefaultRule(); // localYaku: false
-    const localYakuRule = { ...defaultRule, localYaku: true };
+  it('D5-C3: tenhoLabel を seat(東・南・西) × localYakuSet で検証する', () => {
+    const defaultRule = createDefaultRule(); // localYakuSet: 'none'
+    const localYakuRule = {
+      ...defaultRule,
+      localYakuSet: 'ichibangai' as const
+    };
+    const holojanRule = {
+      ...defaultRule,
+      localYakuSet: 'holojan' as const
+    };
 
     const seats: Wind[] = ['east', 'south', 'west'];
 
@@ -133,20 +150,22 @@ describe('situation-rules (D5)', () => {
       if (seat === 'east') {
         expect(tenhoLabel(table, defaultRule)).toBe('天和');
         expect(tenhoLabel(table, localYakuRule)).toBe('天和');
+        expect(tenhoLabel(table, holojanRule)).toBe('天和');
       } else {
         expect(tenhoLabel(table, defaultRule)).toBe('地和');
         expect(tenhoLabel(table, localYakuRule)).toBe('地和/人和');
+        expect(tenhoLabel(table, holojanRule)).toBe('地和');
       }
     }
   });
 
   it('D5-C4: normalizeHandOptions でオープン立直・一発・ローカル役の正規化と同一参照を検証する', () => {
-    const ruleStandard = createDefaultRule(); // openRiichi: false, ippatsu: true, localYaku: false
+    const ruleStandard = createDefaultRule(); // openRiichi: false, ippatsu: true, localYakuSet: 'none'
     const ruleAllEnabled = {
       ...ruleStandard,
       openRiichi: true,
       ippatsu: true,
-      localYaku: true
+      localYakuSet: 'ichibangai' as const
     };
     const ruleNoIppatsu = {
       ...ruleStandard,
@@ -187,7 +206,7 @@ describe('situation-rules (D5)', () => {
       false
     );
 
-    // 4. localYaku=false で 燕返し/槓振り が false
+    // 4. localYakuSet='none' / 'holojan' で 燕返し/槓振り が false
     const optsLocal = createTestHandOptions({
       tsubameGaeshi: true,
       kanFuri: true
@@ -196,7 +215,14 @@ describe('situation-rules (D5)', () => {
     expect(normalizedLocal.tsubameGaeshi).toBe(false);
     expect(normalizedLocal.kanFuri).toBe(false);
 
-    // localYaku=true なら保持される
+    const normalizedHolojan = normalizeHandOptions(optsLocal, {
+      ...ruleStandard,
+      localYakuSet: 'holojan'
+    });
+    expect(normalizedHolojan.tsubameGaeshi).toBe(false);
+    expect(normalizedHolojan.kanFuri).toBe(false);
+
+    // localYakuSet='ichibangai' なら保持される
     const keptLocal = normalizeHandOptions(optsLocal, ruleAllEnabled);
     expect(keptLocal.tsubameGaeshi).toBe(true);
     expect(keptLocal.kanFuri).toBe(true);
@@ -262,7 +288,7 @@ describe('situation-rules (D5)', () => {
     const rule = {
       ...createDefaultRule(),
       openRiichi: true,
-      localYaku: true
+      localYakuSet: 'ichibangai' as const
     };
     const table = createTestTable({ seat: 'south' });
 
@@ -295,12 +321,12 @@ describe('situation-rules (D5)', () => {
   });
 
   it('situationSheetModel: chip の key, label, selected, disabled 出し分けを検証する', () => {
-    const defaultRule = createDefaultRule(); // ippatsu: true, localYaku: false
+    const defaultRule = createDefaultRule(); // ippatsu: true, localYakuSet: 'none'
     const table = createTestTable({ seat: 'east' });
     const opts = createTestHandOptions({ riichi: 'none', rinshan: true });
 
     const model = situationSheetModel(opts, table, defaultRule);
-    // localYaku 役は出ない。ippatsu は visible だが disabled
+    // localYakuSet='none' 役は出ない。ippatsu は visible だが disabled
     expect(model.map(m => m.key)).toEqual([
       'ippatsu',
       'rinshan',

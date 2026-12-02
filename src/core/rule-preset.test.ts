@@ -2,19 +2,16 @@ import { describe, expect, test } from 'vitest';
 import {
   createDefaultRule,
   DEFAULT_ACCUMLATED_YAKUMAN,
-  DEFAULT_DAISUSHI_DOUBLE_YAKUMAN,
   DEFAULT_DEPOSIT_POINT,
+  DEFAULT_DOUBLE_YAKUMAN,
   DEFAULT_HONBA_POINT,
   DEFAULT_IPPATSU,
-  DEFAULT_KOKUSHI13_DOUBLE_YAKUMAN,
   DEFAULT_KUITAN,
-  DEFAULT_LOCAL_YAKU,
+  DEFAULT_LOCAL_YAKU_SET,
   DEFAULT_MULTIPLE_YAKUMAN,
   DEFAULT_OPEN_RIICHI,
-  DEFAULT_PURE_CHUREN_DOUBLE_YAKUMAN,
   DEFAULT_ROUNDED_MANGAN,
   DEFAULT_RULE,
-  DEFAULT_SUANKO_TANKI_DOUBLE_YAKUMAN,
   DEPOSIT_POINT_STEP,
   HONBA_POINT_STEP,
   type Rule
@@ -71,46 +68,29 @@ describe('B3: ルールプリセット (B3-P01〜B3-P06)', () => {
       { ...createDefaultRule(), multipleYakuman: !DEFAULT_MULTIPLE_YAKUMAN }
     ],
     [
-      'kokushi13DoubleYakuman',
-      {
-        ...createDefaultRule(),
-        kokushi13DoubleYakuman: !DEFAULT_KOKUSHI13_DOUBLE_YAKUMAN
-      }
-    ],
-    [
-      'suankoTankiDoubleYakuman',
-      {
-        ...createDefaultRule(),
-        suankoTankiDoubleYakuman: !DEFAULT_SUANKO_TANKI_DOUBLE_YAKUMAN
-      }
-    ],
-    [
-      'daisushiDoubleYakuman',
-      {
-        ...createDefaultRule(),
-        daisushiDoubleYakuman: !DEFAULT_DAISUSHI_DOUBLE_YAKUMAN
-      }
-    ],
-    [
-      'pureChurenDoubleYakuman',
-      {
-        ...createDefaultRule(),
-        pureChurenDoubleYakuman: !DEFAULT_PURE_CHUREN_DOUBLE_YAKUMAN
-      }
+      'doubleYakuman',
+      { ...createDefaultRule(), doubleYakuman: !DEFAULT_DOUBLE_YAKUMAN }
     ],
     ['north', { ...createDefaultRule(), north: 'yakuhai' }],
     ['tsumoLoss', { ...createDefaultRule(), tsumoLoss: 'north-split' }],
-    ['localYaku', { ...createDefaultRule(), localYaku: !DEFAULT_LOCAL_YAKU }],
+    ['localYakuSet', { ...createDefaultRule(), localYakuSet: 'ichibangai' }],
     ['openRiichi', { ...createDefaultRule(), openRiichi: !DEFAULT_OPEN_RIICHI }]
   ];
 
   test.each(cases)('B3-P04: %s', (key, rule) => {
     const defaultKeys = Object.keys(DEFAULT_RULE);
-    expect(defaultKeys).toHaveLength(17);
-    expect(cases).toHaveLength(17);
+    expect(defaultKeys).toHaveLength(14);
+    expect(cases).toHaveLength(14);
     expect(cases.map(([k]) => k).sort()).toEqual([...defaultKeys].sort());
     expect(rule[key]).not.toEqual(DEFAULT_RULE[key]);
     expect(findRulePreset(rule)).toBe('custom');
+  });
+
+  test('I196-P01: localYakuSet が holojan でも custom になる', () => {
+    expect(DEFAULT_LOCAL_YAKU_SET).toBe('none');
+    expect(
+      findRulePreset({ ...createDefaultRule(), localYakuSet: 'holojan' })
+    ).toBe('custom');
   });
 
   test('B3-P05: 不変性', () => {
