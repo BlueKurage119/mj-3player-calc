@@ -5,7 +5,7 @@ import {
   type Meld,
   instantiateMeld
 } from './input';
-import { type Rule, redCountOf } from './rule';
+import { type Rule, redCountOf, usesIchibangaiYaku } from './rule';
 import { calculateBasePoint, yakumanMultiplier } from './score';
 import { isDealer, type Table } from './table';
 import {
@@ -218,7 +218,7 @@ export const generateHora = (
               yakuman: {
                 type: 'yakuman',
                 name: 'suanko-tanki',
-                point: rule.suankoTankiDoubleYakuman ? 2 : 1
+                point: rule.doubleYakuman ? 2 : 1
               },
               ron: true,
               tsumo: true
@@ -228,7 +228,7 @@ export const generateHora = (
               yakuman: {
                 type: 'yakuman',
                 name: 'suanko-tanki',
-                point: rule.suankoTankiDoubleYakuman ? 2 : 1
+                point: rule.doubleYakuman ? 2 : 1
               },
               ron: true,
               tsumo: true
@@ -278,7 +278,7 @@ export const generateHora = (
             yakuman: {
               type: 'yakuman',
               name: 'daisushi',
-              point: rule.daisushiDoubleYakuman ? 2 : 1
+              point: rule.doubleYakuman ? 2 : 1
             },
             ron: true,
             tsumo: true
@@ -362,7 +362,7 @@ export const generateHora = (
                 yakuman: {
                   type: 'yakuman',
                   name: 'pure-churen',
-                  point: rule.pureChurenDoubleYakuman ? 2 : 1
+                  point: rule.doubleYakuman ? 2 : 1
                 },
                 ron: true,
                 tsumo: true
@@ -447,7 +447,7 @@ export const generateHora = (
             ]
           };
 
-          if (rule.localYaku) {
+          if (usesIchibangaiYaku(rule)) {
             const ronHora: MentsuHora = {
               type: 'mentsu',
               by: 'ron',
@@ -998,7 +998,7 @@ export const generateChitoitsuHora = (
           }
         ]
       };
-      if (rule.localYaku) {
+      if (usesIchibangaiYaku(rule)) {
         const ronHora: Hora = {
           type: 'chitoitsu',
           by: 'ron',
@@ -1209,7 +1209,7 @@ export const generateKokushiHora = (
           {
             type: 'yakuman' as const,
             name: 'kokushi-13' as const,
-            point: rule.kokushi13DoubleYakuman ? 2 : 1
+            point: rule.doubleYakuman ? 2 : 1
           },
           {
             type: 'yakuman' as const,
@@ -1229,7 +1229,7 @@ export const generateKokushiHora = (
         {
           type: 'yakuman' as const,
           name: wait13 ? ('kokushi-13' as const) : ('kokushi' as const),
-          point: wait13 && rule.kokushi13DoubleYakuman ? 2 : 1
+          point: wait13 && rule.doubleYakuman ? 2 : 1
         },
         {
           type: 'yakuman' as const,
@@ -1240,7 +1240,7 @@ export const generateKokushiHora = (
       ]
     }));
 
-    if (rule.localYaku) {
+    if (usesIchibangaiYaku(rule)) {
       const ronHoras = horaTiles.map(horaTile => ({
         type: 'kokushi' as const,
         by: 'ron' as const,
@@ -1249,7 +1249,7 @@ export const generateKokushiHora = (
           {
             type: 'yakuman' as const,
             name: wait13 ? ('kokushi-13' as const) : ('kokushi' as const),
-            point: wait13 && rule.kokushi13DoubleYakuman ? 2 : 1
+            point: wait13 && rule.doubleYakuman ? 2 : 1
           },
           {
             type: 'yakuman' as const,
@@ -1273,7 +1273,7 @@ export const generateKokushiHora = (
       {
         type: 'yakuman',
         name: wait13 ? 'kokushi-13' : 'kokushi',
-        point: wait13 && rule.kokushi13DoubleYakuman ? 2 : 1
+        point: wait13 && rule.doubleYakuman ? 2 : 1
       },
       ...localYakuman
     ]

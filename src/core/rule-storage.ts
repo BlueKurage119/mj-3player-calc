@@ -11,7 +11,7 @@ import {
 export const RULE_STORAGE_KEY = 'mj3calc.rule';
 
 /** 現行の保存形式の版。保存形式(Rule の項目構成)を非互換に変えたら上げる */
-export const RULE_STORAGE_VERSION = 1;
+export const RULE_STORAGE_VERSION = 2;
 
 /** 保存されるJSONの形 */
 export interface StoredRule {
@@ -53,6 +53,46 @@ const createResetResult = (resetReason: RuleResetReason): LoadedRule => ({
   found: true
 });
 
+const V1_DROPPED_KEYS = new Set([
+  'kokushi13DoubleYakuman',
+  'suankoTankiDoubleYakuman',
+  'daisushiDoubleYakuman',
+  'pureChurenDoubleYakuman',
+  'localYaku',
+  'doubleYakuman',
+  'localYakuSet'
+]);
+
+/** v1 保存形式のルールオブジェクトを v2 形式へ移行する純関数 */
+export const migrateV1Rule = (
+  v1: Record<string, unknown>
+): Record<string, unknown> => {
+  const migrated: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(v1)) {
+    if (!V1_DROPPED_KEYS.has(key)) {
+      migrated[key] = value;
+    }
+  }
+
+  const oldDoubleKeys = [
+    v1.kokushi13DoubleYakuman,
+    v1.suankoTankiDoubleYakuman,
+    v1.daisushiDoubleYakuman,
+    v1.pureChurenDoubleYakuman
+  ];
+  if (oldDoubleKeys.every(v => typeof v === 'boolean')) {
+    migrated.doubleYakuman = oldDoubleKeys.every(v => v === true);
+  }
+
+  if (v1.localYaku === true) {
+    migrated.localYakuSet = 'ichibangai';
+  } else if (v1.localYaku === false) {
+    migrated.localYakuSet = 'none';
+  }
+
+  return migrated;
+};
+
 export const serializeRule = (rule: Rule): string =>
   JSON.stringify({
     version: RULE_STORAGE_VERSION,
@@ -82,7 +122,7 @@ export const restoreRule = (raw: string | null): LoadedRule => {
   }
 
   const stored = parsed as Record<string, unknown>;
-  if (stored.version !== RULE_STORAGE_VERSION) {
+  if (stored.version !== RULE_STORAGE_VERSION && stored.version !== 1) {
     return createResetResult('version');
   }
 
@@ -94,7 +134,8 @@ export const restoreRule = (raw: string | null): LoadedRule => {
     return createResetResult('format');
   }
 
-  const storedRule = stored.rule as Record<string, unknown>;
+  const rawRule = stored.rule as Record<string, unknown>;
+  const storedRule = stored.version === 1 ? migrateV1Rule(rawRule) : rawRule;
   const issues = validateRule(storedRule);
   const bad = new Set(issues.map(i => i.key));
   const keys = Object.keys(DEFAULT_RULE) as (keyof Rule)[];
