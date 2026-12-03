@@ -154,8 +154,8 @@ export const RULE_ITEMS: readonly RuleItem[] = [
     kind: 'select',
     label: '天和時のダブル役満',
     options: [
-      { value: 'always', label: '常にダブル' },
-      { value: 'by-winning-tile', label: '和了牌で判別' }
+      { value: 'always', label: '常に固定' },
+      { value: 'by-winning-tile', label: '和了牌' }
     ],
     defaultValue: DEFAULT_RULE.tenhoDoubleYakuman
   },
