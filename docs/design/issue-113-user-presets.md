@@ -3,7 +3,7 @@
 - 対象 Issue: #113(v2.1)
 - 基準: `main` da28ce8(#196〜#198 マージ済み)
 - 作業ブランチ: `claude/issue-113-user-presets-77ec3c`
-- 状態: 第3版(第2版への独立レビュー15件の真偽判定結果と、オーナー回答 Q8〜Q10 を反映。設計承認待ち)
+- 状態: 第4版(第3版への再レビュー13件の真偽判定結果と、2026-12-03 のオーナー判断〔方式A を第一案とする・削除ボタンのタップ領域の例外〕を反映。設計承認待ち)
 - 設計担当モデル: Claude Opus 5.5(`claude-opus-5-5`)
 
 ## 1. 目的と範囲
@@ -12,7 +12,7 @@
 
 - 範囲内:
   - 保存(新規・同名上書き)・削除・適用、プリセット行の状態表示への反映、保存形式と移行
-  - `docs/requirements.md` §3.5 の【設計案】を【確定】に改める(§9.1)
+  - `docs/requirements.md` §3.5 の【設計案】を【確定】に改め、§4 のタップ領域の例外の表に削除ボタンの行を足す(§9.1)
   - 組み込みプリセット「ホロじゃんルール」のローカル役を「なし」に変える(§6A)
   - 削除アイコンの追加(§5.5)
 - 範囲外: 名称変更、並べ替え、エクスポート・共有、計算画面のピルの基準の見直し(§7。案A で確定)
@@ -95,7 +95,7 @@
 ### 4.2 `rule-storage.ts` の小改修(再利用のため)
 
 - `restoreRule(raw)` の JSON 解析より後の処理を、解析済みの値を受け取る `export const restoreStoredRule = (parsed: unknown): LoadedRule` に切り出す。`restoreRule` に残すのは `raw === null` と `JSON.parse` 失敗の扱いだけで、その後 `restoreStoredRule` を呼ぶ。挙動は変えない。
-- `export const toStoredRule = (rule: Rule): StoredRule` を足す(`{ version: RULE_STORAGE_VERSION, rule: pickRule(rule) }`)。`serializeRule` はその `JSON.stringify` にする。
+- `export const toStoredRule = (rule: Rule): StoredRule` を足す(`{ version: RULE_STORAGE_VERSION, rule: pickRule(rule) }`)。`serializeRule` はその `JSON.stringify` にする。型を合わせるため、`pickRule` の戻り値型を `Record<string, unknown>` から `Rule` に改める(`DEFAULT_RULE` のキーで写した値を `Rule` として返す。中身は変えない)。
 
 ### 4.3 読み込み(`loadUserPresets`)
 
@@ -107,7 +107,8 @@
    - `restoreStoredRule(element.stored).reset === true`
 4. `issues` が出た(項目単位で補完した)要素は、捨てずに補完後の Rule で採用する。
 5. 先頭から 10 件を採用する。
-6. 1 件でも捨てた・補完したら `status: 'repaired'`、それ以外は `'ok'`。通知は出さない(Q5)。
+6. 採用する `name` は正規化後(前後の空白を除いた)文字列とする。元の値と違ったときは「補完した」に数える。
+7. 1 件でも捨てた・補完したら `status: 'repaired'`、それ以外は `'ok'`。通知は出さない(Q5)。
 
 読み込み時に書き戻しはしない。
 
@@ -203,58 +204,145 @@ white-space: nowrap;
 - 区切りは `AppHeader.tsx:92` と同じく `<Divider />` をそのまま使い、`role` は付けない。`DividerProps` に `role` は無く、`md-divider` も自動では付けない。`md-menu` は `md-menu-item` 属性の無い要素を移動の対象にしないので、矢印キーでは飛ばされる(`menu.js:248-250`)。
 - 見出しは付けない(AGENTS 3.2)。
 
-#### 利用者プリセットの行(残留リスクの本体)
+#### 利用者プリセットの行(方式A。残留リスクの本体)
 
-**実物で確かめた事実(§13)**:
+オーナー判断(2026-12-03): 方式A(メニューの行の end slot に削除ボタン)を第一案とする。どうにもならないときは方式B(メニュー末尾に「プリセットを管理…」を置き、削除用ダイアログで消す)に切り替えてよい。ただし切り替える前に、理由を添えて統括へ報告する。本書は方式Aで (a)〜(c) を解消する見込みを、実物ソースで立てた(§13)。方式Bへの切り替えは不要と判断する。
 
-- (a) `md-menu-item` は Shadow DOM 内の `<li id="item">` にネイティブの `@click`・`@keydown` を登録している(`menu-item.js:121-122`)。`click`、および `Space`・`Enter` の keydown で `close-menu` を出す(`menuItemController.js:23-57`、`shared.js:61-81`)。slot に入れた子のイベントは、合成パスの上でこの `<li>` を通ってから host に届く。React 19 の合成イベントは root で処理されるので、`onClick` での `stopPropagation()` では間に合わない。
-- (b) `md-menu` が矢印キーで移動する対象は、既定スロットに**直接**割り当てられた要素のうち `md-menu-item` 属性を持つものだけ(`queryAssignedElements({flatten:true})` と `isItem`。`menu.js:248-251,909`)。そのため、`md-menu-item` を `div` で包んで横にボタンを並べる構成は取れない(包んだ項目が移動の対象から外れる)。
-- (c) `md-icon-button`(standard)のホストの大きさは `--md-icon-button-state-layer-width/height`(既定 40px)。タップ領域の `.touch` は `max(48px, 100%)` で、既定ではホストから 4px ずつはみ出す(`standard-styles.css`・`shared-styles.css`)。
+**実物で確かめた事実(§13 に記録)**
 
-**採る構成(推奨)**: 確定事項 2.1-4(各行に削除ボタン)を保つため、`md-menu-item` の end slot を使う。そのうえで (a)〜(c) に次のように対処する。
+- F1 `md-menu-item` は Shadow DOM 内の `<li id="item">` にネイティブの `@click`・`@keydown` を付けている(`menu-item.js:121-122`)。
+  - click では常に `close-menu` を出す。keydown で出すのは `Escape`・`Space`・`Enter` だけ(`menuItemController.js:23-57`、`shared.js:61-81`)。
+  - slot に入れた子のイベントは、合成パスの上でこの `<li>` を通ってから host に届く。
+- F2 React は 19.3.1。合成イベントは root に委譲される。そのため、子孫でネイティブの伝播を止めると、その要素より上で React の `onClick` は発火しない。
+  - `IconButton.tsx` は `onClick` を React の prop として `md-icon-button` に渡している。
+- F3 `md-menu` の外側クリック・フォーカス判定(`menu.js`)
+  - `window` の `pointerdown`(バブリング)で `pointerPath = event.composedPath()` を記録する(444-446・768行)。
+  - `handleFocusout`(338-372行)は、`relatedTarget` が無いとき `pointerPath.includes(this)` ならメニューを開いたままにし、そうでなければ閉じる。
+  - document の capture の `click` は、パスにメニューが無ければ閉じる(447-459行)。
+- F4 キー操作(`menu.js`)
+  - host の capture の `keydown`(`captureKeydown`、576-584行)は、`target === this` のときだけ閉じる。その後、必ず `typeaheadController.onKeydown` を呼ぶ。
+  - タイプアヘッドは `Space`・`Enter`・`Arrow*`・`Escape` では始まらず、それ以外のキーでは始まる(`typeaheadController.js:115-133`)。
+  - host のバブリングの `handleKeydown`(760-764行)は `pointerPath = []` にしてから、矢印キーの移動(`listController`)を行う。
+- F5 矢印キーの移動対象は、既定スロットに直接割り当てられた、`md-menu-item` 属性を持つ要素だけ(`menu.js:248-251,909`)。
+- F6 行の寸法(`menu-item-styles.css`・`item-styles.css`)
+  - 上下の padding は `--md-menu-item-top-space`・`--md-menu-item-bottom-space`(既定 12px)。
+  - 高さの下限は `--md-menu-item-one-line-container-height`(既定 56px)。
+  - 中身は `align-items: center`。
+- F7 `md-icon-button`(standard)
+  - ホストは `--md-icon-button-state-layer-width/height`(既定 40px)。
+  - `.touch` は `position:absolute; max(48px,100%)` で、既定ではホストの外へ上下左右 4px ずつはみ出す。
+  - `:host([touch-target=none]) .touch{display:none}`。
+- F8 `aria-keyshortcuts` は `mixinDelegatesAria` の対象で、host から外される。`menu-item.js` が `<li>` に転送するのは `aria-label` 等の 5 属性だけ(`aria.js:24`・`menu-item.js:109-123`)。
 
-1. `MenuItem` に `end?: ReactNode` を足し、`<div slot="end" className="settings-preset-menu__end">` に入れる。中身は左から次の 2 つ。
-   - セーフゾーン: `<span className="settings-preset-menu__safe" aria-hidden="true" />`。幅 `0.5rem`(8dp)・高さは項目いっぱい・透明。
-   - 削除ボタン: `IconButton`(standard、`label={`${name}を削除`}`、`SYMBOL_DELETE`)。
-2. **ネイティブのリスナーで止める**(指摘 2)。`MenuItem` の中で end slot の div に `ref` を付け、`useEffect` で `addEventListener('click' | 'pointerdown' | 'keydown', e => e.stopPropagation())` を登録する。div は light DOM で slot より手前にあるので、ここで止めれば `<li>` に届かない。削除ボタンの処理は IconButton の `onClick` で行う。React の合成イベントは root に委譲されるが、ネイティブの伝播を止めるとそれも届かない可能性がある。そのため削除の処理も、end の div へのネイティブ `click` リスナーの中で `event.target` が削除ボタン内かどうかを判定して呼ぶ。セーフゾーン内のクリックは止めるだけで何もしない。
-3. **48dp 化とはみ出しの解消**(指摘 1)。削除ボタンに `--md-icon-button-state-layer-width: 48px; --md-icon-button-state-layer-height: 48px;` を指定し、ホスト自体を 48×48px にする。これで `.touch` は 48px でホストと一致し、セーフゾーンに食い込まない。アイコンは 24px のまま。
-4. **キーボードでの削除**(指摘 2 の後段)。矢印キーで利用者プリセットの項目にフォーカスがあるとき、`Delete`(または `Backspace`)キーで削除確認ダイアログを開く。`md-menu-item` に `aria-keyshortcuts="Delete"` を付ける。`Delete`・`Backspace` は close-menu の対象キーでないので、適用は起きない。実装は `MenuItem` に `onKeyAction?: (code: string) => void` を足し、host へのネイティブ keydown リスナーで受ける。削除ボタン自体は `tabindex` を既定のままにする(Tab で到達するかは実挙動未確認。A16 で記録のみ)。
-5. 削除ボタンを押した後(または Delete キーの後)は、メニューを閉じて削除確認ダイアログを開く。
+**(a) 削除ボタンに処理が届く — 責務を一本化する**
 
-**代案(不採用。統括への参考)**: メニュー末尾に「保存したルールを削除…」を置き、ダイアログで一覧と削除ボタンを出す。ネストや伝播の問題が一切なく、キーボードも素直に扱える。ただし確定事項 2.1-4「各行に削除ボタン」と異なるので採らない。製造担当が手順 2 の伝播止めで適用を防げなかったときは、この代案への切り替えを統括に提案する(設計の差し戻し)。
+- `MenuItem`(`src/ui/md/Menu.tsx`)に次を足す。
+
+  ```ts
+  end?: ReactNode;
+  /** end slot 内の click(マウス・タッチ・キーボードによるボタンの activate を含む)。呼んだ後、MenuItem が伝播を止める */
+  onEndClick?: (event: MouseEvent) => void;
+  ```
+
+- `end` があるときは、`<div slot="end" className="md-menu-item-end">` に入れる。この div に `ref` を付け、`useEffect` でネイティブのリスナーを 2 つ登録する。
+  - `click`: `onEndClick?.(e)` を呼び、その後 `e.stopPropagation()`。`<li>` に届かないので適用されない。
+  - `keydown`: `e.code` が `Space` か `Enter` のときだけ `e.stopPropagation()`。`preventDefault` はしない。ボタンの既定の activate(Enter は keydown、Space は keyup でネイティブ click)は残り、その click が上の `click` リスナーに来る。
+- 削除の判定は呼び出し側(`PresetRow`)が持つ。`onEndClick` の中で `(e.target as Element).closest('.settings-preset-menu__delete')` が見つかったときだけ、メニューを閉じて削除確認を開く。セーフゾーン内なら何もしない。
+- 削除ボタンの `IconButton` には **`onClick` を渡さない**。F2 により、渡しても発火しないため。
+- 削除の経路はネイティブの click の 1 本だけになり、React の `onClick` とは矛盾しない。
+
+**(b) メニューの外側判定・Escape・矢印・タイプアヘッドを壊さない**
+
+- `pointerdown` は止めない。`window` に届くので `pointerPath` にメニューが入る(F3)。
+  - セーフゾーン(フォーカスできない span)を押して `focusout`(`relatedTarget` なし)が起きても、`pointerPath.includes(this)` でメニューは開いたまま。
+  - 削除ボタンを押したときは `relatedTarget` がメニューの中にあるので、やはり閉じない。
+  - document の capture の click 判定でも、パスにメニューがあるので閉じない。
+- keydown で止めるのは `Space`・`Enter` だけ。
+  - `Escape` は `<li>` に届き、`close-menu`(Escape)でメニューが閉じる。既存の `MenuItem` は Escape では `onSelect` を呼ばない。
+  - 矢印キーは host の `handleKeydown` に届き、項目の間を移動する。
+  - `captureKeydown` は capture で先に走るので、止めても止めなくてもタイプアヘッドの挙動は変わらない。`Space`・`Enter` ではタイプアヘッドを始めない(F4)。
+- キーボードで削除する手段は、項目から `Tab` で削除ボタンへ移り、`Enter`/`Space` を押す方法とする。
+  - 第3版の `Delete` キー案と `aria-keyshortcuts` は外す。`Delete` はタイプアヘッドを起こし(F4)、`aria-keyshortcuts` は転送されない(F8)ため。
+  - `Tab` で削除ボタンに届くかは実挙動未確認。届かないときは統括へ報告する(方式Bへの切り替えの判断材料になる)。A18 で合否を判定する。
+- 補足(見た目だけ): `pointerdown` を止めないので、セーフゾーンを押すと行の ripple が出る。適用は起きない。
+
+**(c) 行の padding とセーフゾーン・削除ボタンの寸法**
+
+- 利用者プリセットの行(`md-menu-item.settings-preset-menu__user`)には次を指定する。行の高さはちょうど 48px になる。
+
+  ```css
+  --md-menu-item-top-space: 4px;
+  --md-menu-item-bottom-space: 4px;
+  --md-menu-item-one-line-container-height: 48px;
+  ```
+
+- 削除ボタンの寸法は、`md-icon-button` の既定のまま(ホスト 40×40px、アイコン 24px)。
+  - `.touch` はホストから 4px ずつはみ出し、48×48px になる(F7)。
+  - 縦は行の上端から下端まで(4+40+4)と一致する。
+  - 横は、左に 4px、右に行の trailing padding の中へ 4px はみ出す。
+  - `Menu.tsx`・`IconButton.tsx`・`jsx.d.ts` は、`touch-target` についてはいじらない。
+- セーフゾーン(`<span className="settings-preset-menu__safe" aria-hidden="true" />`)の寸法:
+  - 幅 12px(`0.75rem`)、高さはボタンと同じ 40px、ボタンのホストの左に隙間なく置く。
+  - そのうち右の 4px には削除ボタンの `.touch` が重なる。`.touch` は後の兄弟の中にあり、上に描かれる。
+  - そのため、**押しても何も起きない幅は 8px**(オーナー指定の 8dp)になる。
+- セーフゾーンの上下 4px(行の padding)は行の領域で、押すと適用される。適用は破壊的でなく、削除とも離れているので許容する。この点は (c) で解消しきれていない点として明記する。
+- `.touch` が `md-item` 等の `overflow` で切られないことは実挙動未確認。A11 で `document.elementFromPoint` を使って確かめる。
+  - 切られたとき、削除ボタンのタップ領域は 40×40px になる。これは下の例外の最低値の範囲内。
+  - そのときは、セーフゾーンの押しても何も起きない幅が 12px になる。不合格にはせず、記録する。
+
+**タップ領域の例外(2026-12-03 のオーナー判断、06号の例外)**
+
+- 削除ボタンは、requirements §4 の原則「タップ領域 48dp 以上」を下回ってよい。
+  - 目標は 48×48dp(`.touch`)、最低は 40×40dp(ホスト)。
+  - 隣接ターゲット(行そのもの)との間には、8dp の無反応帯(セーフゾーン)を置く。
+- 06号はタップ領域の数値を requirements §4 に委ねている。本例外は「個別の例外規定は以下の表のとおり」の表に 1 行を足して確定させる(製造範囲。§9.1)。
+  - 足す行: 「利用者プリセットの削除ボタン(設定画面のプリセットメニュー) | 見た目 40dp・タップ領域 48dp を目標(最低 40dp) | 例外(左に 8dp の無反応帯。上下は行と 0dp) | WCAG 2.2 AA を満たす。誤操作は無反応帯と削除確認ダイアログで防ぐ。このボタンのみに適用 | #113」
+  - 書式は既存のゴミ箱の行(#55・#48)に合わせる。
+
+**方式B(切り替え時のみ)**
+
+メニュー末尾に「プリセットを管理…」を置き、ダイアログに利用者プリセットの一覧と各行の削除ボタンを出す方式。
+
+切り替えの条件は次のどちらか。どちらの場合も、切り替える前に統括へ報告する。
+
+- A9・A10・A18 のいずれかが、`Menu.tsx`・md の共用部品を大きく変えずに合格できない。
+- `Tab` で削除ボタンに届かない。
 
 #### 長い名前とメニューの幅
 
-- 項目の名前(`slot="headline"` の div)には `min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap`。
-- メニューには `max-width: min(20rem, calc(100vw - 2rem))` を指定する(実測値ではない。A13 で確かめる)。
+- 項目の名前(`slot="headline"` の div): `min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap`
+- メニュー: `max-width: min(20rem, calc(100vw - 2rem))`。実測値ではない(A15 で確かめる)。
 
 #### 保存ダイアログ(`src/ui/settings/SavePresetDialog.tsx` 新規)
 
 - 構成:
   - `Dialog` の `headline` は「現在のルールを保存」。
-  - 本文は名前の入力欄。`PointField.tsx` と同じ素の `<input type="text">` で、`aria-label="名前"`・`enterkeyhint="done"`、開いたら focus する。
-  - エラー文は、21 文字以上のとき「20文字以内」、組み込みと同名のとき「組み込みのプリセットと同じ名前です」。空・空白のみのときは出さない。
+  - 本文は名前の入力欄。`PointField.tsx` と同じ素の `<input type="text">` で、`aria-label="名前"`・`enterKeyHint="done"`。
+  - **フォーカスは `autoFocus`(`autofocus` 属性)で入れる。** `md-dialog` は `showModal()` の後に `querySelector('[autofocus]')?.focus()` を呼ぶ(`dialog.js:155-159`)。そのため `useEffect` から `focus()` は呼ばない。
+  - エラー文: 21 文字以上なら「20文字以内」、組み込みと同名なら「組み込みのプリセットと同じ名前です」。空・空白のみのときは出さない。
   - `actions` は「キャンセル」(`text`)と「保存」(`filled`。検査に反するときは disabled)。
 - 動作:
   - Enter は「保存」と同じ。
-  - 同名の利用者プリセットがあるときは、「保存」で上書き確認ダイアログへ進む。
+  - 同名の利用者プリセットがあるときは、「保存」で保存ダイアログを閉じて上書き確認ダイアログを開く。入力値は `PresetRow` が state に持っておく。
+  - 上書き確認で「キャンセル」を押したら、**保存ダイアログに入力値を保ったまま戻る**。「上書き」なら差し替えて、すべて閉じる。
 
 #### 確認ダイアログ
 
-| 種類 | headline | actions |
-| --- | --- | --- |
-| 上書き | 「名前」を上書きしますか | 「キャンセル」(`text`)・「上書き」(`filled`) |
-| 削除 | 「名前」を削除しますか | 「キャンセル」(`text`)・「削除」(`filled`) |
+| 種類 | headline | actions | キャンセル後 |
+| --- | --- | --- | --- |
+| 上書き | 「名前」を上書きしますか | 「キャンセル」(`text`)・「上書き」(`filled`) | 保存ダイアログへ戻る(入力値を保つ) |
+| 削除 | 「名前」を削除しますか | 「キャンセル」(`text`)・「削除」(`filled`) | 閉じて設定画面に戻る(メニューは閉じたまま) |
 
 `actions` の書き方は `MdGallery.tsx:151-170` に合わせる。
 
 #### 色・タップ領域
 
 - 色はすべて `--md-sys-color-*` トークン(エラー文は `--md-sys-color-error`)。
-- タップ領域(06号・requirements §4):
-  - メニュー項目は `md-menu-item` の既定(高さ 48px 以上)
-  - 削除ボタンはホスト 48×48px(上記 3)
-  - 入力欄は高さ 48px 以上
+- タップ領域:
+  - 組み込みの項目と「現在のルールを保存…」の行は、既定の高さ 56px。
+  - 利用者プリセットの行は 48px。
+  - 削除ボタンは上記の例外。
+  - 入力欄は高さ 48px 以上。
 
 ### 5.5 削除アイコンの追加(指摘 10)
 
@@ -262,7 +350,7 @@ white-space: nowrap;
 
 | ファイル | 変更 |
 | --- | --- |
-| `src/ui/icons/symbol-paths.ts` | `SYMBOL_DELETE` を足す。出典は既存と同じ Material Symbols(`CREDITS.md` のコミット `26e127ba…`)の `delete` Outlined 24px の path を無改変で書き写す |
+| `src/ui/icons/symbol-paths.ts` | `SYMBOL_DELETE` を足す。出典は `symbol-paths.ts:3-4` と同じく `https://github.com/google/material-design-icons` の `symbols/web/delete/materialsymbolsoutlined/delete_24px.svg`。その path を無改変で書き写す |
 | `src/ui/icons/index.ts` | `SYMBOL_DELETE` を再エクスポートする |
 | `src/ui/icons/symbol-paths.test.ts` | 総数を 17 → 18 にする。既存の各アイコンと同じ方式で `delete` の path 一致テストを足す |
 | `CREDITS.md` 35行 | 「17 アイコン分」→「18 アイコン分」 |
@@ -322,6 +410,7 @@ path の文字列は設計担当は取得していない(§13 で未確認)。�
   - 1 件だけ捨てる: name 非文字列・空名・21文字・組み込み同名・重複名・`stored.version` 未知・`stored.rule` 非オブジェクト
   - `stored.version` 1・2 の移行(v1 の `localYaku: true` が `localYakuSet: 'ichibangai'` になる等)
   - 項目単位の補完では捨てずに採用する
+  - 名前 `" 家ルール "` は「家ルール」として採用し、`repaired` になる
   - 11 件以上は 10 件に切る
   - 保存→読み込みの往復
   - `upsertUserPreset` の上書きで位置を保つ、`removeUserPreset`
@@ -331,6 +420,7 @@ path の文字列は設計担当は取得していない(§13 で未確認)。�
 - `src/ui/settings/PresetRow.test.tsx`(**既存ファイル**):
   - I197-preset-menu は新しい props を渡さずに呼んだまま残す(新 props は省略可能なので型エラーにならない)。項目数の期待値を `2` → `3`(組み込み 2 件 +「現在のルールを保存…」)に改め、コメントもそれに合わせる。
   - 新規ケースを足す: 利用者プリセット名の状態表示、利用者 0 件では区切りが 1 つ・1 件以上では 2 つ、保存項目の disabled 条件(一致時・10 件時)、削除ボタンのクリックで `onApplyPreset` が呼ばれないこと(DOM テストで end の div のネイティブ伝播止めを確かめる)。
+  - `MenuItem` の `onEndClick`: end 内の click で `onEndClick` が呼ばれ、`onSelect` が呼ばれないこと。end 内の Space・Enter の keydown が `<li>` に届かず、Escape・矢印は届くこと(DOM テスト。jsdom で Shadow DOM を伴う挙動が再現できない部分は A8・A10・A18 に委ねる)
 - `src/ui/icons/symbol-paths.test.ts`: §5.5。
 
 ## 9. 後続Issueへの引き継ぎ
@@ -350,9 +440,11 @@ path の文字列は設計担当は取得していない(§13 で未確認)。�
 - 改めた後: 「- 【確定】よく使う組み合わせを名前付きのプリセットとして端末に保存できる(上限 10 件。保存・削除。Issue #113)」
 - 冒頭の更新日の行に、Issue #113 の改訂を追記する。
 
+§4 のタップ領域の例外の表に、§5.4「タップ領域の例外」の行を足す。
+
 ## 10. 統括への確認事項
 
-なし(Q1〜Q10 はすべてオーナー回答で確定)。§5.4 の代案への切り替えは、製造担当が伝播止めで適用を防げなかった場合にだけ生じる。
+なし(Q1〜Q10 と方式A・例外はオーナー判断で確定)。方式Bへの切り替えは、§5.4 の条件に当たったときだけ、統括への報告を経て行う。
 
 ## 11. 受け入れ条件
 
@@ -360,53 +452,77 @@ path の文字列は設計担当は取得していない(§13 で未確認)。�
 - `npm run build:wasm` 済み。
 - UI は `npm run build` → `npx vite preview --port <空きポート> --strictPort`(dev サーバーでなく本番ビルド)で、幅 375px で確かめる。
 - localStorage はブラウザのペインの `javascript_tool` で読み書きする。
-- 最後に、起動したサーバーを PID で止める。
+- 「別のルールにする」は、そのつど赤ドラ・ツモ損などを変えて、どのプリセットとも一致しない状態(状態表示「カスタム」)にすることを指す。
+- 項目は番号順に実行する。最後に、起動したサーバーを PID で止める。
 
 | # | 手順 | 合格 |
 | --- | --- | --- |
 | A1 | `npm run lint`・`npm run typecheck`・`npm run format:check`・`npm test` | すべてエラーなし |
-| A2 | `npx vitest run src/core/user-presets.test.ts src/core/rule-storage.test.ts src/core/rule-preset.test.ts src/ui/settings/PresetRow.test.tsx src/ui/icons/symbol-paths.test.ts` と `git diff main -- src/core/rule-storage.test.ts` | 合格し、§8 の各ケースがある。rule-storage.test.ts の差分は import の追記(Biome による行の組み替えを含む)と新規ケースの追加だけで、既存の `test`/`it` ブロックの中身に変更・削除がない |
+| A2 | `npx vitest run src/core/user-presets.test.ts src/core/rule-storage.test.ts src/core/rule-preset.test.ts src/ui/settings/PresetRow.test.tsx src/ui/icons/symbol-paths.test.ts` と `git diff main -- src/core/rule-storage.test.ts` | 合格し、§8 の各ケースがある。rule-storage.test.ts の差分は import の追記(Biome による組み替えを含む)と新規ケースの追加だけで、既存の `test`/`it` ブロックの中身に変更・削除がない |
 | A3 | `localStorage.clear()` → 再読込 → 設定画面のプリセットメニューを開く | 組み込み 2 件・区切り 1 つ・「現在のルールを保存…」(disabled)だけ |
-| A4 | 赤ドラを「赤なし」に変える → 状態表示「カスタム」→「現在のルールを保存…」→ 名前「 テスト1 」で保存 | 状態表示が「テスト1」。`JSON.parse(localStorage.getItem('mj3calc.userPresets'))` が `{version:1, presets:[{name:'テスト1', stored:{version:3, rule:{…15項目, red:0}}}]}` |
-| A5 | ダイアログで名前を空・空白のみ・`'\u{1F004}'.repeat(21)`・「ホロじゃんルール」にする。続けて `'\u{1F004}'.repeat(20)` を入れる | 前の 4 つはいずれも「保存」disabled。空・空白のみではエラー文が出ず、21 個と組み込み同名ではエラー文が出る。20 個は保存できる |
+| A4 | 赤ドラを「赤なし」に変える(状態表示「カスタム」)→「現在のルールを保存…」→ 名前「 テスト1 」で保存 | 状態表示が「テスト1」。`JSON.parse(localStorage.getItem('mj3calc.userPresets'))` が `{version:1, presets:[{name:'テスト1', stored:{version:3, rule:{…15項目, red:0}}}]}` |
+| A5 | 別のルールにする → 「現在のルールを保存…」を開く。名前を空・空白のみ・`'\u{1F004}'.repeat(21)`・「ホロじゃんルール」の順に入れる。続けて `'\u{1F004}'.repeat(20)` を入れて保存する。その後、メニューでそのプリセットの削除ボタン →「削除」 | 前の 4 つはいずれも「保存」disabled。空・空白のみではエラー文が出ず、21 個と組み込み同名ではエラー文が出る。20 個は保存でき、件数 2 になる。削除後は件数 1(「テスト1」だけ) |
 | A6 | 雀魂・一番街ルールを適用 → メニューで「テスト1」を選ぶ | ルールが赤なしになり、状態表示「テスト1」 |
-| A7 | ツモ損を変えて、名前「テスト1」で保存 | 上書き確認ダイアログが出る。「キャンセル」で何も変わらない。「上書き」で件数は 1 のまま、`rule.tsumoLoss` が新しい値 |
-| A8 | 先に雀魂・一番街ルールを適用(「テスト1」と異なるルールにする)→ メニューで「テスト1」の削除ボタンを押す | `mj3calc.rule` が変わらない(適用されない)。確認ダイアログ→「キャンセル」で何も変わらない。もう一度押して「削除」で一覧から消え、`presets` が空配列 |
-| A9 | セーフゾーン: 利用者プリセットを 1 件保存し、雀魂・一番街ルールを適用した状態でメニューを開く。`.settings-preset-menu__safe` の `getBoundingClientRect()` を取り、その中心と、削除ボタンの左端から 2px 左を、それぞれ `computer` の left_click で押す | セーフゾーンは幅 8px(±0.5px)で、右端が削除ボタンの左端と一致する。どちらを押しても `mj3calc.rule`・利用者プリセットが変わらず、確認ダイアログが出ず、メニューは開いたまま |
-| A10 | 削除ボタンのホスト要素の `getBoundingClientRect()` | 幅・高さとも 48px 以上 |
-| A11 | `localStorage.setItem` で、すべて異なる Rule の利用者プリセットを 10 件入れて再読込 → どれとも一致しないルールにしてメニューを開く | 10 件が保存順に並び、「現在のルールを保存…」が disabled |
-| A12 | `presets` に、正常 1 件・`stored.version: 99` 1 件・`name: 5` 1 件・`stored.version: 1`(v1 形式で `localYaku: true`)1 件を入れて再読込 | 正常と v1 の 2 件だけ表示される。v1 のものを適用するとローカル役が一番街。例外・白画面なし |
-| A13 | `mj3calc.userPresets` に `"{"` を入れて再読込。続けて、幅 375px で名前 20 文字(「あ」×20)のプリセットを保存し、プリセット行とメニューを表示 | 前半: 0 件で表示され、設定画面が通常どおり動き、`mj3calc.rule` は影響を受けない。後半: 状態表示とメニュー項目が 1 行で末尾「…」になり、`document.documentElement.scrollWidth <= 375`、メニューの `getBoundingClientRect().right <= 375` |
-| A14 | 各メニュー項目と入力欄の `getBoundingClientRect()` | 高さ 48px 以上 |
-| A15 | ライト・ダーク両方で、保存ダイアログ・確認ダイアログ・メニューを screenshot。`git diff main -- src \| grep -E '^\+[^+]' \| grep -E '#[0-9a-fA-F]{3,8}\b'` | 文字・エラー文が読める。grep のヒットが Issue 番号(`#113` 等)とテストの文字列だけで、色の HEX が無い(ヒットは目視で判定) |
-| A16 | キーボード: 雀魂・一番街ルールを適用した状態でメニューを開き、矢印で利用者プリセットへ移動して `Delete` を押す。次に同じ項目で `Enter` を押す。保存ダイアログでは `Enter`、メニュー・ダイアログでは `Escape` を押す。参考として、メニュー内で `Tab` を押したときに削除ボタンへ届くかを記録する | `Delete` で削除確認ダイアログが開き、適用は起きない。`Enter` で適用される。保存ダイアログの `Enter` で保存される。`Escape` で閉じ、何も変わらない。`Tab` の結果は記録だけで、合否に使わない |
-| A17 | `npx vitest run src/core/rule-preset.test.ts` と `grep -n "localYakuSet" src/core/rule-preset.ts` | テスト合格。`HOLOJAN_RULE` の定義に `localYakuSet` が無い。改訂後の I197-P01 で、`DEFAULT_RULE` との差分が `roundedMangan`・`tenhoDoubleYakuman` の 2 項目だけ |
-| A18 | 画面: 設定画面で「ホロじゃんルール」を適用 | 状態表示「ホロじゃんルール」、ローカル役「なし」、切り上げ満貫あり、天和時のダブル役満は和了牌。ローカル役をホロじゃんに変えると「カスタム」になる。選択肢に「ホロじゃん」が残っている |
-| A19 | `git diff main -- docs/mahjong-rules.md docs/requirements.md CREDITS.md` | mahjong-rules.md 10行の差分の句がローカル役なしに改まり、固定値・ノーテン罰符・公式未照合の注記が残り、#113 の改訂注記と更新日の追記がある。requirements.md §3.5 の該当行が【確定】になり、更新日の追記がある。CREDITS.md が 18 アイコン |
-| A20 | `git diff main -- src docs CREDITS.md \| grep -E '^\+[^+]' \| grep -nE '/Users/\|/home/'` | ヒットが本設計書の A20 の行(検査コマンド自身)だけ。設計書を差分に含まない場合は 0 件(grep の終了コード 1 を合格とする) |
+| A7 | ツモ損を変える → 保存ダイアログで「テスト1」と入れて「保存」→ 上書き確認で「キャンセル」→ 戻った保存ダイアログで「保存」→「上書き」 | 「キャンセル」の後、保存ダイアログに「テスト1」が入ったまま戻り、保存データは変わっていない。「上書き」の後、件数は 1 のまま、`rule.tsumoLoss` が新しい値 |
+| A8 | 雀魂・一番街ルールを適用 → メニューで「テスト1」の削除ボタンを押す →「キャンセル」→ もう一度メニューで削除ボタン →「削除」 | 削除ボタンを押しても `mj3calc.rule` が変わらない(適用されない)。メニューが閉じて確認ダイアログが開く。「キャンセル」で何も変わらない。「削除」で `presets` が空配列 |
+| A9 | 別のルールにして名前「テスト2」で保存 → 雀魂・一番街ルールを適用 → メニューを開く。`.settings-preset-menu__safe` と削除ボタンのホストの `getBoundingClientRect()` を取る | セーフゾーンの幅 12px(±0.5px)、高さがホストの高さと等しい(±0.5px)。セーフゾーンの右端がホストの左端と等しい(±0.5px)。行(`md-menu-item`)の高さ 48px(±0.5px) |
+| A10 | A9 の続き。セーフゾーンの左端から 4px 右(押しても何も起きない幅の中央)を `computer` の left_click で押す。続けて矢印キーで別の項目へ移ってから、同じ点をもう一度押す | どちらのクリックでも `mj3calc.rule`・利用者プリセットが変わらず、確認ダイアログが出ず、メニューは開いたまま(矢印キーの後も閉じない) |
+| A11 | A9 の続き。削除ボタンのホストの矩形を `r` とし、`document.elementFromPoint(r.left - 2, r.top + r.height/2)` と `elementFromPoint(r.left + r.width/2, r.top - 2)` の結果を見る(`composedPath` ではなく返った要素が `md-icon-button` かどうか) | 記録項目。両方 `md-icon-button` なら、タップ領域は 48×48px(`.touch` が効いている)。そうでなければ 40×40px(例外の最低値)として記録する。どちらでも合格。ただしホストは 40×40px 以上(±0.5px) |
+| A12 | `localStorage.setItem` で、すべて異なる Rule の利用者プリセットを 10 件入れて再読込 → 別のルールにしてメニューを開く | 10 件が保存順に並び、「現在のルールを保存…」が disabled |
+| A13 | `presets` に、正常 1 件・`stored.version: 99` 1 件・`name: 5` 1 件・`stored.version: 1`(v1 形式で `localYaku: true`)1 件・名前 `" 家ルール "` 1 件を入れて再読込 | 正常・v1・「家ルール」(前後の空白なし)の 3 件だけが表示される。v1 のものを適用するとローカル役が一番街。例外・白画面なし |
+| A14 | `mj3calc.userPresets` に `"{"` を入れて再読込 | 0 件で表示され、設定画面が通常どおり動き、`mj3calc.rule` は影響を受けない |
+| A15 | 幅 375px。別のルールにして名前「あ」×20 で保存し、プリセット行とメニューを表示する | 状態表示とメニュー項目の名前の要素がそれぞれ `scrollWidth > clientWidth`、かつ高さが 1 行分(`getComputedStyle().lineHeight` 以下 ± 1px)。screenshot で末尾が「…」。`document.documentElement.scrollWidth <= 375`、メニューの `getBoundingClientRect().right <= 375` |
+| A16 | 組み込みの項目と入力欄の `getBoundingClientRect()` | 組み込みの項目は高さ 48px 以上、入力欄は高さ 48px 以上 |
+| A17 | ライト・ダーク両方で、保存ダイアログ・確認ダイアログ・メニューを screenshot。`git diff main -- src \| grep -E '^\+[^+]' \| grep -E '#[0-9a-fA-F]{3,8}\b'` | 文字・エラー文が読める。grep のヒットが Issue 番号(`#113` 等)とテストの文字列だけで、色の HEX が無い(ヒットは目視で判定) |
+| A18 | キーボード。前提: 利用者プリセット 1 件、雀魂・一番街ルールを適用。手順は下の (1)〜(7)。 | (1) で入力欄にフォーカスがある(`document.activeElement` が input) |
+| | (1) 別のルールにして保存ダイアログを開く。名前「テスト3」を入れて `Enter` | 保存される |
+| | (2) 雀魂・一番街ルールに戻してメニューを開く。矢印で利用者プリセットへ移り `Tab` | 削除ボタンにフォーカスがある(`menu.querySelector(':focus-within')`・`document.activeElement` で確認)。メニューは開いたまま。**届かなければ不合格とし、統括へ報告する(方式Bの判断材料)** |
+| | (3) `Enter` | 適用されず、削除確認ダイアログが開く |
+| | (4) `Escape` | 確認ダイアログが閉じ、何も変わらない |
+| | (5) もう一度メニューを開き、矢印で利用者プリセットへ移り `Enter` | 適用される |
+| | (6) もう一度メニューを開き、矢印で項目を上下に移る | 区切りは飛ばされる |
+| | (7) `Escape` | メニューが閉じ、何も変わらない |
+| A19 | `npx vitest run src/core/rule-preset.test.ts` と `grep -n "localYakuSet" src/core/rule-preset.ts` | テスト合格。`HOLOJAN_RULE` の定義に `localYakuSet` が無い。改訂後の I197-P01 で、`DEFAULT_RULE` との差分が `roundedMangan`・`tenhoDoubleYakuman` の 2 項目だけ |
+| A20 | 画面: 設定画面で「ホロじゃんルール」を適用 | 状態表示「ホロじゃんルール」、ローカル役「なし」、切り上げ満貫あり、天和時のダブル役満は和了牌。ローカル役をホロじゃんに変えると「カスタム」になる。選択肢に「ホロじゃん」が残っている |
+| A21 | `git diff main -- docs/mahjong-rules.md docs/requirements.md CREDITS.md` | mahjong-rules.md 10行の差分の句がローカル役なしに改まり、固定値・ノーテン罰符・公式未照合の注記が残り、#113 の改訂注記と更新日の追記がある。requirements.md §3.5 の該当行が【確定】になり、§4 の例外の表に削除ボタンの行(§5.4)が加わり、更新日の追記がある。CREDITS.md が 18 アイコン |
+| A22 | `git diff main -- src docs CREDITS.md \| grep -E '^\+[^+]' \| grep -nE '/Users/\|/home/'` | ヒットが本設計書の A22 の行(検査コマンド自身)だけ。設計書を差分に含まない場合は 0 件(grep の終了コード 1 を合格とする) |
 
 ## 12. 実挙動未確認の箇所
 
-- §5.4 の手順 2: end slot の div でのネイティブ `stopPropagation` で、セーフゾーン・削除ボタンとも `close-menu`(適用)が起きないこと。あわせて、`md-ripple`・フォーカスへの副作用(A8・A9・A16)。コード上の伝播経路は §13 で確認済みで、実ブラウザでは未確認。
-- §5.4 の手順 4: `Delete` キーで適用が起きずに削除確認が開くこと(A16)。
-- メニュー内での削除ボタンへの `Tab` 到達(A16 で記録のみ)。
-- メニューの `max-width` の値と、375px での表示(A13)。
+- §5.4 (a)(b): end slot の div でのネイティブな `click` と `Space`/`Enter` の止め方で、次の 3 点が成り立つこと(A8・A10・A18)。コード上の経路は §13 で確認済み。
+  - 適用が起きない
+  - 削除の処理が 1 回だけ走る
+  - Escape・矢印・外側クリックの判定が保たれる
+- §5.4 (c): `--md-menu-item-*` の上書きで行が 48px になること(A9)。`.touch` が切られないこと(A11)。
+- `Tab` で削除ボタンに届くこと(A18 (2))。
+- セーフゾーンを押したときの行の ripple(見た目だけ。合否に使わない)。
+- メニューの `max-width` と、375px での表示(A15)。
 - `md-divider` をメニュー内に置いたときの見た目。
 
 ## 13. 外部事実の確認記録
 
+`M=node_modules/@material/web` とする。
+
 | 事実 | 実行したコマンド | 結果 |
 | --- | --- | --- |
-| Material Web の版 | `grep '"version"' node_modules/@material/web/package.json` | `"version": "2.5.0"` |
-| 現行の Rule の項目数・保存版 | `grep -n "toHaveLength(15)" src/core/rule-preset.test.ts`、`src/core/rule-storage.ts` を読んだ | 89・90行に `toHaveLength(15)`。`RULE_STORAGE_VERSION = 3` で、版 1・2 の移行がある |
-| `md-menu-item` のリスナー | `sed -n 115,125p node_modules/@material/web/menu/internal/menuitem/menu-item.js` | Shadow 内の `<li>` に `@click=${…onClick}`・`@keydown=${…onKeydown}` |
-| close-menu を出す条件 | `sed -n 20,60p …/menu/internal/controllers/menuItemController.js`、`grep -n "KeydownCloseKey = " -A5 …/controllers/shared.js` | click で常に出す(`keepOpen` を除く)。keydown は `Escape`・`Space`・`Enter` だけ。`Delete`・`Backspace` では出さない |
-| メニューの移動対象 | `sed -n 240,252p …/menu/internal/menu.js`、`sed -n 905,911p` 同 | `isItem` は `hasAttribute('md-menu-item')`。`getPossibleItems` は `slotItems`(`queryAssignedElements({flatten:true})`。既定スロットに直接割り当てられた要素) |
-| `md-icon-button` の大きさ | `head -c 600 …/iconbutton/internal/standard-styles.css`、`grep -o "touch{[^}]*}" …/shared-styles.css`、`grep -o "state-layer-width[^;]*" …/standard-styles.css` | ホストの大きさは `--md-icon-button-state-layer-width/height`(既定 40px)。`.touch{position:absolute;height:max(48px,100%);width:max(48px,100%)}` |
-| `Divider` の props | `sed -n 9,14p src/ui/md/Divider.tsx` | `ref`・`inset`・`className` だけ(`role` は無い) |
+| Material Web の版 | `grep '"version"' $M/package.json` | `"version": "2.5.0"` |
+| React の版 | `grep -n '"version"' node_modules/react/package.json` | `"version": "19.3.1"` |
+| 現行の Rule の項目数・保存版 | `grep -n "toHaveLength(15)" src/core/rule-preset.test.ts`、`src/core/rule-storage.ts` を読んだ | 89・90行に `toHaveLength(15)`。`RULE_STORAGE_VERSION = 3`、版 1・2 の移行あり |
+| `pickRule` の戻り値の型 | `grep -n "const pickRule" -A3 src/core/rule-storage.ts` | `Record<string, unknown>`(§4.2 で `Rule` に改める) |
+| `md-menu-item` のリスナー | `sed -n 115,125p $M/menu/internal/menuitem/menu-item.js` | Shadow 内の `<li>` に `@click`・`@keydown` |
+| close-menu を出す条件 | `sed -n 20,60p $M/menu/internal/controllers/menuItemController.js`、`grep -n "KeydownCloseKey = " -A5 $M/menu/internal/controllers/shared.js` | click で常に出す。keydown は `Escape`・`Space`・`Enter` だけ |
+| メニューの外側判定 | `sed -n 338,372p`・`sed -n 440,470p`・`sed -n 760,770p` `$M/menu/internal/menu.js` | `handleFocusout` は `relatedTarget` なしのとき `pointerPath.includes(this)` なら閉じない。`onWindowPointerdown` は `pointerPath = composedPath()`(window のバブリング)。`onDocumentClick`(capture)はパスにメニューが無ければ閉じる。`handleKeydown` は `pointerPath = []` の後に `listController.handleKeydown` |
+| capture の keydown とタイプアヘッド | `sed -n 574,586p $M/menu/internal/menu.js`、`sed -n 110,135p $M/menu/internal/controllers/typeaheadController.js` | `captureKeydown` は `target === this` のときだけ閉じ、必ず `typeaheadController.onKeydown` を呼ぶ。タイプアヘッドは Space・Enter・Arrow*・Escape では始まらない |
+| メニューの移動対象 | `sed -n 240,252p`・`sed -n 905,911p` `$M/menu/internal/menu.js` | `isItem` は `hasAttribute('md-menu-item')`、`slotItems` は `queryAssignedElements({flatten:true})` |
+| 行の寸法 | `grep -o "padding-top:[^;]*;padding-bottom:[^;]*" $M/menu/internal/menuitem/menu-item-styles.css`、`grep -o "min-height:[^;]*" $M/menu/internal/menuitem/menu-item-styles.css` | `padding-top:var(--md-menu-item-top-space, 12px);padding-bottom:var(--md-menu-item-bottom-space, 12px)`、`min-height:var(--md-menu-item-one-line-container-height, 56px)` |
+| `md-icon-button` の大きさ | `grep -o "state-layer-width[^;]*" $M/iconbutton/internal/standard-styles.css`、`grep -o "touch{[^}]*}" $M/iconbutton/internal/shared-styles.css`、`grep -o "[^}]*touch{display:none}" 同` | ホスト既定 40px。`.touch{position:absolute;height:max(48px,100%);width:max(48px,100%)}`。`:host([touch-target=none]) .touch{display:none}` |
+| `aria-keyshortcuts` の扱い | `grep -n "keyshortcuts\|KeyShortcuts" $M/internal/aria/aria.js` | 24行に `'ariaKeyShortcuts'`(委譲の対象。`<li>` には転送されない。本書では使わない) |
+| `md-dialog` の autofocus | `sed -n 155,162p $M/dialog/internal/dialog.js` | `showModal` の後に `this.querySelector('[autofocus]')?.focus()` |
+| `md-divider` は role を付けない | `grep -c "role" $M/divider/internal/divider.js` | `0` |
+| `Divider` の props | `sed -n 9,14p src/ui/md/Divider.tsx` | `ref`・`inset`・`className` だけ |
+| `IconButton` の onClick | `sed -n 32,70p src/ui/md/IconButton.tsx` | React の prop として `md-icon-button` に渡している |
 | `RuleSection` の制御版分岐 | `sed -n 20,36p src/ui/settings/RuleSection.tsx` | 3 つの props があると `RuleSectionView` を直接返す |
-| アイコンの数 | `grep -c "export const SYMBOL" src/ui/icons/symbol-paths.ts`、`grep -n toHaveLength src/ui/icons/symbol-paths.test.ts`、`grep -n 17 CREDITS.md` | 17 個。テスト 63 行 `toHaveLength(17)`。CREDITS.md 35 行「17 アイコン分」 |
-| `ButtonVariant` | `grep -n "ButtonVariant =" src/ui/md/Button.tsx` | `'filled' \| 'tonal' \| 'outlined' \| 'text'` |
-| 赤なしの値 | `sed -n 1,3p src/core/rule.ts` | `0=赤なし` |
-| Material Symbols `delete` Outlined 24px の path | 未実行 | 未確認(製造担当が既存アイコンと同じ出典から取得) |
-| end slot からのネイティブ `stopPropagation` の実ブラウザ挙動 | 未実行(コードの読みだけ) | 未確認 |
+| アイコンの数 | `grep -c "export const SYMBOL" src/ui/icons/symbol-paths.ts` ほか | 17 個。テスト 63行 `toHaveLength(17)`。CREDITS.md 35行「17 アイコン分」 |
+| requirements §4 のタップ領域の例外表 | `grep -n "^## 4\|例外" docs/requirements.md` | 79行が原則と「個別の例外規定は以下の表」。83〜86行に既存の例外(ゴミ箱は #55・#48) |
+| Material Symbols `delete` Outlined 24px の path | 未実行 | 未確認(製造担当が `symbol-paths.ts:3-4` と同じ出典から取得) |
+| §5.4 の実ブラウザ挙動 | 未実行(コードの読みだけ) | 未確認 |
