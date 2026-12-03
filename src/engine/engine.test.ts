@@ -1,15 +1,23 @@
+import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import {
   calc_shanten_sanma,
+  policy_discard,
   sanma_tile_limits,
   search,
-  solve,
-  policy_discard
+  solve
 } from 'engine';
 import { describe, expect, it } from 'vitest';
+import {
+  BENCH_HANDS,
+  BENCH_HANDS_14,
+  parseTiles
+} from '../../bench/engine/hands';
 import type { HandOptions, Input } from '../core/input';
+import { instantiateMeld } from '../core/input';
 import { generateResult } from '../core/result';
 import { DEFAULT_RULE, type Rule } from '../core/rule';
-import { instantiateMeld } from '../core/input';
+import { RULE_PRESETS } from '../core/rule-preset';
 import type { Table } from '../core/table';
 import {
   type Tile,
@@ -18,15 +26,11 @@ import {
   tileToCountsIndex,
   tilesToCounts
 } from '../core/tile';
-import {
-  BENCH_HANDS,
-  BENCH_HANDS_14,
-  parseTiles
-} from '../../bench/engine/hands';
-import { RULE_PRESETS } from '../core/rule-preset';
+import { REPO_ROOT, runViteNodeChild } from './child-process.test-util';
 import { computeEngine, redBaselineOf } from './compute';
 import { evaluateTempaiForm } from './evaluate';
 import { redDistributionForSuit } from './red';
+import type { RefMatchRequest, RefMatchResult } from './reference-match.child';
 import { computeReference } from './reference.test-util';
 import {
   DEFAULT_ENGINE_OPTIONS,
@@ -471,6 +475,21 @@ describe('F3-1 計算エンジン (Issue #138)', () => {
       nuki: 0
     });
 
+    // 検証部: 現行 expectMatchesReference の assertPerTurnValid 以降と同じ expect を同じ順で行う
+    const checkAgainstReference = (
+      res: EngineResponse,
+      ref: { tenpai: number; win: number; ev: number },
+      T: number
+    ) => {
+      assertPerTurnValid(res, T);
+      if (res.type !== 'ok') throw new Error('unexpected non-ok');
+      const cand = must(res.candidates[0], 'candidate');
+      expect(Math.abs(cand.tenpai - ref.tenpai)).toBeLessThan(1e-9);
+      expect(Math.abs(cand.win - ref.win)).toBeLessThan(1e-9);
+      expect(Math.abs(cand.ev - ref.ev)).toBeLessThan(1e-9);
+      return cand;
+    };
+
     const expectMatchesReference = (
       input: Input,
       T: number,
@@ -484,14 +503,90 @@ describe('F3-1 計算エンジン (Issue #138)', () => {
         remainingDraws: T,
         options: opts
       });
-      assertPerTurnValid(res, T);
-      if (res.type !== 'ok') throw new Error('unexpected non-ok');
-      const cand = must(res.candidates[0], 'candidate');
       const ref = computeReference(southTable, input, yakuhaiRule, T, opts);
-      expect(Math.abs(cand.tenpai - ref.tenpai)).toBeLessThan(1e-9);
-      expect(Math.abs(cand.win - ref.win)).toBeLessThan(1e-9);
-      expect(Math.abs(cand.ev - ref.ev)).toBeLessThan(1e-9);
-      return cand;
+      return checkAgainstReference(res, ref, T);
+    };
+
+    const REF_MATCH_CHILD = path.join(
+      REPO_ROOT,
+      'src/engine/reference-match.child.ts'
+    );
+
+    const isFin = (x: unknown): x is number =>
+      typeof x === 'number' && Number.isFinite(x);
+
+    const assertFiniteField = (pathLabel: string, value: unknown): void => {
+      if (!isFin(value)) {
+        throw new Error(
+          `エンジン結果の ${pathLabel} が有限の数でない: ${String(value)}`
+        );
+      }
+    };
+
+    // 前提検査: JSON 往復で NaN/Infinity が null 化していないかを確認する(expect は使わない)
+    const assertEngineResponseFinite = (res: EngineResponse): void => {
+      assertFiniteField('id', res.id);
+      if (res.type !== 'ok') return;
+      assertFiniteField('elapsedMs', res.elapsedMs);
+      for (const [i, cand] of res.candidates.entries()) {
+        assertFiniteField(`candidates[${i}].shanten`, cand.shanten);
+        assertFiniteField(`candidates[${i}].tenpai`, cand.tenpai);
+        assertFiniteField(`candidates[${i}].win`, cand.win);
+        assertFiniteField(`candidates[${i}].ev`, cand.ev);
+        if (cand.discard !== null) {
+          assertFiniteField(`candidates[${i}].discard.n`, cand.discard.n);
+        }
+        for (const [j, row] of cand.perTurn.entries()) {
+          assertFiniteField(`candidates[${i}].perTurn[${j}].draw`, row.draw);
+          assertFiniteField(
+            `candidates[${i}].perTurn[${j}].tenpai`,
+            row.tenpai
+          );
+          assertFiniteField(`candidates[${i}].perTurn[${j}].win`, row.win);
+          assertFiniteField(`candidates[${i}].perTurn[${j}].ev`, row.ev);
+        }
+        for (const [j, acc] of cand.acceptance.entries()) {
+          assertFiniteField(
+            `candidates[${i}].acceptance[${j}].count`,
+            acc.count
+          );
+          assertFiniteField(
+            `candidates[${i}].acceptance[${j}].tile.n`,
+            acc.tile.n
+          );
+        }
+      }
+    };
+
+    const expectMatchesReferenceInChild = async (
+      input: Input,
+      T: number,
+      opts: EngineOptions
+    ) => {
+      const req: RefMatchRequest = {
+        table: southTable,
+        input,
+        rule: yakuhaiRule,
+        remainingDraws: T,
+        options: opts
+      };
+      if (!isDeepStrictEqual(req, JSON.parse(JSON.stringify(req)))) {
+        throw new Error('依頼が JSON で往復しない');
+      }
+      const { res, ref } = await runViteNodeChild<RefMatchResult>(
+        REF_MATCH_CHILD,
+        req,
+        'eng188-'
+      );
+      for (const k of ['tenpai', 'win', 'ev'] as const) {
+        if (typeof ref[k] !== 'number' || !Number.isFinite(ref[k])) {
+          throw new Error(
+            `参照実装の ${k} が有限の数でない: ${String(ref[k])}`
+          );
+        }
+      }
+      assertEngineResponseFinite(res);
+      return checkAgainstReference(res, ref, T);
     };
 
     it('F31-A5: s0=1 の2副露・T=4 で、構成A・B′・B′+戻し(M=0・1)が参照実装と 1e-9 で一致し、戻しは起きず B′ と B′+戻しが一致する', () => {
@@ -532,15 +627,29 @@ describe('F3-1 計算エンジン (Issue #138)', () => {
     //     最短は 戻し→前進→前進→和了 の4巡
     // (2) s0=2・M=1・T=5: 1回前進して1向聴(diff=1)の後、前進で入れた牌を捨てる戻し
     //     (2向聴、diff=1 ≤ 2−2+1)が許される。最短は 前進→戻し→前進→前進→和了 の5巡
-    const a5dCases: { handStr: string; m: number; T: number }[] = [
-      { handStr: '28p12377s', m: 2, T: 4 },
-      { handStr: '34467s12z', m: 1, T: 5 }
+    const a5dCases: {
+      handStr: string;
+      m: number;
+      T: number;
+      inChild: boolean;
+    }[] = [
+      { handStr: '28p12377s', m: 2, T: 4, inChild: true },
+      { handStr: '34467s12z', m: 1, T: 5, inChild: false }
     ];
-    for (const { handStr, m, T } of a5dCases) {
-      it(`F31-A5d-ref-${handStr}: 戻しが起きる起点(${handStr}, M=${m}, T=${T})で参照実装と一致する`, () => {
-        const input = twoMeldInput(handStr);
-        expectMatchesReference(input, T, opBt(m));
-      }, 600000);
+    for (const { handStr, m, T, inChild } of a5dCases) {
+      it(
+        `F31-A5d-ref-${handStr}: 戻しが起きる起点(${handStr}, M=${m}, T=${T})で参照実装と一致する`,
+        inChild
+          ? async () => {
+              const input = twoMeldInput(handStr);
+              await expectMatchesReferenceInChild(input, T, opBt(m));
+            }
+          : () => {
+              const input = twoMeldInput(handStr);
+              expectMatchesReference(input, T, opBt(m));
+            },
+        600000
+      );
 
       it(`F31-A5d-reach-${handStr}: 戻しが起きる起点(${handStr}, M=${m}, T=${T})で戻しでしか到達しない手が到達集合に含まれる`, () => {
         const input = twoMeldInput(handStr);
