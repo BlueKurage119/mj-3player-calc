@@ -333,7 +333,7 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
       group?.querySelectorAll('button[role="radio"]') ?? []
     ) as HTMLButtonElement[];
     expect(buttons).toHaveLength(2);
-    expect(buttons[0]?.textContent).toBe('常に固定');
+    expect(buttons[0]?.textContent).toBe('最大解釈');
     expect(buttons[1]?.textContent).toBe('和了牌');
     expect(buttons[0]?.disabled).toBe(true);
     expect(buttons[1]?.disabled).toBe(true);
@@ -359,7 +359,7 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
     const tooltip = row?.querySelector('#help-tenhoDoubleYakuman');
     expect(tooltip?.hasAttribute('hidden')).toBe(false);
     expect(tooltip?.textContent).toBe(
-      '天和のとき、国士無双・九蓮宝燈・四暗刻を十三面待ち・純正・単騎とみなすかを選びます。常に固定では最も高い読み方で計算します。和了牌では最後に入力した牌を和了牌として判別します。ダブル役満がオフのときは使いません。'
+      '天和のとき、国士無双・九蓮宝燈・四暗刻を十三面待ち・純正・単騎とみなすかを選びます。「最大解釈」では最も高い読み方で計算します。「和了牌」では最後に入力した牌を和了牌として判別します。ダブル役満がオフのときは使いません。'
     );
 
     rerender(
