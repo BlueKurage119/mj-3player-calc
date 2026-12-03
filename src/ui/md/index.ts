@@ -34,6 +34,11 @@ export {
 } from './Radio';
 
 export {
+  Checkbox,
+  type CheckboxProps
+} from './Checkbox';
+
+export {
   Dialog,
   type DialogProps
 } from './Dialog';

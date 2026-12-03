@@ -61,9 +61,84 @@
 }
 
 .settings-preset-row__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: var(--md-sys-typescale-body-large-line-height);
   font-family: var(--md-sys-typescale-body-large-font);
   font-size: var(--md-sys-typescale-body-large-size);
   color: var(--md-sys-color-on-surface);
+}
+
+.settings-preset-menu {
+  max-width: min(20rem, calc(100vw - 2rem));
+}
+
+.settings-preset-menu md-menu-item {
+  --md-menu-item-one-line-container-height: 2.5rem;
+  --md-menu-item-top-space: 4px;
+  --md-menu-item-bottom-space: 4px;
+}
+
+.settings-preset-menu md-menu-item > [slot="headline"] {
+  display: block;
+  /* メニューの幅から項目の左右の余白(1rem ずつ)を引いた幅。幅を明示しないと内容幅まで伸びて省略されない */
+  max-width: calc(min(20rem, 100vw - 2rem) - 2rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-preset-save__input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-small);
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  font: inherit;
+}
+
+.settings-preset-save__input:focus {
+  outline: 2px solid var(--md-sys-color-primary);
+}
+
+.settings-preset-save__error {
+  margin: 0.5rem 0 0 0;
+  color: var(--md-sys-color-error);
+  font-family: var(--md-sys-typescale-body-small-font);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+}
+
+.settings-preset-delete__list {
+  gap: 0;
+}
+
+.settings-preset-delete__list > .settings-dialog-option {
+  min-height: 2.5rem;
+  padding: 0;
+}
+
+.settings-preset-delete__confirm {
+  --md-text-button-label-text-color: var(--md-sys-color-error);
+  --md-text-button-hover-label-text-color: var(--md-sys-color-error);
+  --md-text-button-focus-label-text-color: var(--md-sys-color-error);
+  --md-text-button-pressed-label-text-color: var(--md-sys-color-error);
+  --md-text-button-hover-state-layer-color: var(--md-sys-color-error);
+  --md-text-button-pressed-state-layer-color: var(--md-sys-color-error);
+}
+
+.settings-preset-delete__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .settings-preset-row__menu-btn {
