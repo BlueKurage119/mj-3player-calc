@@ -40,14 +40,14 @@ describe('Issue #112: Tile のダークテーマと読み込み失敗時代替',
     cleanup();
   });
 
-  it('I112: Provider なしの Tile は明(light)の URL と data-tile-theme="light" を使う', () => {
+  it('I112: Provider なしの Tile は明(light)の URL を使い data-tile-theme を付けない', () => {
     const { container } = render(<Tile tile={tile} />);
     const root = container.firstElementChild as HTMLElement;
     const baseImg = container.querySelector('.tile__base') as HTMLImageElement;
     const faceImg = container.querySelector('.tile__face') as HTMLImageElement;
     const light = tileImageOf(tile, 'light');
 
-    expect(root.getAttribute('data-tile-theme')).toBe('light');
+    expect(root.getAttribute('data-tile-theme')).toBeNull();
     expect(baseImg.getAttribute('src')).toBe(light.base);
     expect(faceImg.getAttribute('src')).toBe(light.face);
   });
@@ -89,7 +89,7 @@ describe('Issue #112: Tile のダークテーマと読み込み失敗時代替',
     // 図柄で読み込み失敗を発火
     fireEvent.error(faceImg);
 
-    expect(root.getAttribute('data-tile-theme')).toBe('light');
+    expect(root.getAttribute('data-tile-theme')).toBeNull();
     expect(baseImg.getAttribute('src')).toBe(lightS1.base);
     expect(faceImg.getAttribute('src')).toBe(lightS1.face);
 

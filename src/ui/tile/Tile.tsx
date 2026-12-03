@@ -52,7 +52,7 @@ export function Tile(props: TileProps): JSX.Element {
       <button
         type="button"
         className={className}
-        data-tile-theme={activeTheme}
+        data-tile-theme={activeTheme === 'dark' ? 'dark' : undefined}
         onClick={onClick}
         aria-label={label}
         aria-pressed={selected}
@@ -66,7 +66,7 @@ export function Tile(props: TileProps): JSX.Element {
     <span
       role="img"
       className={className}
-      data-tile-theme={activeTheme}
+      data-tile-theme={activeTheme === 'dark' ? 'dark' : undefined}
       aria-label={label}
     >
       {images}

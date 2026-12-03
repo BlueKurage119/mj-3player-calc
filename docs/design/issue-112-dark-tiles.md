@@ -9,6 +9,7 @@
 | 版 | 日付 | 内容 |
 | --- | --- | --- |
 | 初版 | 2026-12-03 | 新規作成 |
+| 第3版補 | 2026-12-03 | `data-tile-theme` は暗のときだけ付ける(既存テストの HTML 正規表現を保つため。統括判断) |
 | 第3版 | 2026-12-03 | 設計承認の条件を反映: 共有画像は常にライトテーマ・明るい牌【確定】、docs/requirements.md:76 に「ダーク牌は実行時キャッシュ」を追記(設計書の変更範囲に含める) |
 | 第2版 | 2026-12-03 | オーナー確定(§5)を反映。独立レビュー指摘 R-01〜R-16 を反映(暗の出力件数 29、受入条件のコマンド具体化、ライセンス画面は変更不要、ギャラリーは dev 専用、SW 制御前提、Workbox クレジット、型の置き場所 等) |
 
@@ -172,7 +173,7 @@ export function useTileTheme(): TileThemeState & { setPreference(p: TileThemePre
 - `src/ui/tile/tile-theme-context.ts`: `export const TileThemeContext = createContext<TileTheme>('light');`。`App.tsx` のルートで `<TileThemeContext.Provider value={useTileTheme().resolved}>` を張る。フックは `App` の早期 return(gallery 分岐等)より前に置けないため、`AppContent` の中、またはプロバイダー用の小部品の中で呼ぶ。既定値が `'light'` なので、Provider の無い既存テスト・共有画像は今のまま白い牌になる。
 - `tile-image.ts`: `export function tileImageOf(tile: TileOrBack, theme: TileTheme = 'light'): TileImage`。`'dark'` では表の下地を `dark-Front`、図柄を `assets-dark/dark-*` にする。裏は §2.3 のとおり。対応表・例外は C3 §2.3 のまま。`TileTheme` 型は `theme-config.ts` を正本とし、tile 側は `import type` で参照する(型のみなので実行時の循環は生じない)。
 - `export const DARK_TILE_URLS: readonly string[]`(**29 本** = ダーク下地 1+図柄 28。白は `face: null` なので `dark-Haku` は import しない。`assets-dark/` の生成物は `dark-Haku.svg` を含む 29 ファイルだが、ビルド出力されるのは import される 29 件=下地 1+図柄 28)を `tile-image.ts` から公開する(先読み用)。
-- `Tile.tsx`: `const theme = useContext(TileThemeContext)` を `tileImageOf(tile, theme)` に渡す。`props` は増やさない。外側の要素に `data-tile-theme={theme}` を付ける(状態層 CSS 用)。
+- `Tile.tsx`: `const theme = useContext(TileThemeContext)` を `tileImageOf(tile, theme)` に渡す。`props` は増やさない。外側の要素に、暗のときだけ `data-tile-theme="dark"` を付ける(状態層 CSS 用。明のときは属性を出さない。製造時に既存テスト 5 ファイルの HTML 正規表現が属性追加で壊れたため、統括が変更。挙動は同じ)。
 - **【確定】読み込み失敗時の代替**(オーナー 2026-12-03): `Tile` は `<img>` の `onError` を受けたら、その牌だけ明の画像一式(下地と図柄の両方)に切り替える。状態は「失敗した暗の URL」(下地または図柄)として持ち、現在の暗 URL と一致するときだけ明に切り替える。`tile` やテーマが変わって URL が変われば自動的に解除される(リセット用の effect は不要)。
 - 共有画像(`render-share-image.ts`)は `tileImageOf(placed.tile)` のまま=常に明。共有画像の配色は明るい固定(`share/light-colors.ts`)のため合わせる。【確定】(オーナー 2026-12-03: 共有画像は常にライトテーマ・明るい牌)。
 
@@ -238,7 +239,7 @@ export function useTileTheme(): TileThemeState & { setPreference(p: TileThemePre
 3. 【軽】`ls src/ui/tile/assets-dark/*.svg | wc -l` が 29、全ファイル名が `dark-` で始まる。`grep -ohE '(fill|stroke):#[0-9a-fA-F]+' src/ui/tile/assets-dark/*.svg | sort -u` が §2.2 の変換後の 8 色(`#000` `#fff` `#ccccd7` `#80a480` `#dc9e9e` `#eb8f8f` `#8c99c6` `#8a94cb`、混色比を監修で変えた場合はその値)だけ。
 4. 【軽】`scripts/dark-tiles.test.ts` に次のテストがあり通る: 変換表どおりの置換、表に無い色で `Error`(メッセージにファイル名と色)、`opacity` 文字列が変わらない、29 ファイルの変換結果がコミット済みと一致。
 5. 【軽】`theme-config.test.ts` 等に次のテストがあり通る: `tileTheme` の無い v1 データ → `tileTheme` は既定値・`theme` は保存値のまま/不正値 → 既定値/`updateAppSettings({ theme })` の後も `tileTheme` が残る(逆も)/`resolveTileTheme` の 3×2 通り。
-6. 【軽】`tile-image.test.ts`・`Tile.test.tsx` に次のテストがあり通る: `tileImageOf(t)` と `tileImageOf(t, 'light')` が従来と同じ/`'dark'` で下地が `dark-Front`・図柄が `dark-` 付き・裏は明と同じ `Back`/Provider なしの `Tile` は明/`TileThemeContext` が `'dark'` なら `data-tile-theme="dark"` と dark の URL/`img` の `error` 発火で明の URL に切り替わる。
+6. 【軽】`tile-image.test.ts`・`Tile.test.tsx` に次のテストがあり通る: `tileImageOf(t)` と `tileImageOf(t, 'light')` が従来と同じ/`'dark'` で下地が `dark-Front`・図柄が `dark-` 付き・裏は明と同じ `Back`/Provider なしの `Tile` は明/`TileThemeContext` が `'dark'` なら `data-tile-theme="dark"` と dark の URL(明のときは属性なし)/`img` の `error` 発火で明の URL に切り替わる。
 7. 【重】`npm run build` 後、`ls dist/assets | grep -c '^dark-.*\.svg$'` が 29(`dark-Haku` は import されないため出力されない)、`ls dist/assets | grep '\.svg$' | grep -vc '^dark-'` が 30(明は従来どおり)。
 8. 【重】7 のビルドで (a) `grep -oE '"url": *"assets/dark-' dist/sw.js | wc -l` が 0(precache 一覧に暗が無い。書式は §1.3 の観察による。書式が違っていた場合は `url` キーの値に `assets/dark-` を含む要素が無いことを同等の方法で確認し、使ったコマンドを報告する) (b) `grep -c 'tiles-dark' dist/sw.js` が 1 以上 (c) `grep -oE '"url": *"assets/[^"]*\.svg"' dist/sw.js | wc -l` が 30(明の SVG) (d) `find dist/assets -maxdepth 1 -name '*.svg' ! -name 'dark-*.svg' -exec cat {} + | wc -c` ≤ 320,000 を記録する。
 9. 【重】初回 JS の合計を 09号の方法で実測し、基準値・実測値・増分・目標値(基準値+約 1,400 B)との差を報告に書く(超過は不合格にしない)。
