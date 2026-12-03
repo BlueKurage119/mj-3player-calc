@@ -3,13 +3,14 @@
 - 対象 Issue: #113(v2.1)
 - 基準: `main` da28ce8(#196〜#198 マージ済み)
 - 作業ブランチ: `claude/issue-113-user-presets-77ec3c`
+- 状態: 第2版(第1版の確認事項 Q1〜Q7 へのオーナー回答と、追加依頼 2 件〔削除ボタンのセーフゾーン、HOLOJAN_RULE のローカル役を `'none'` に変更〕を反映。設計承認待ち)
 
 ## 1. 目的と範囲
 
 現在のルール(`Rule`。14項目)に名前を付けて端末に保存し、設定画面のプリセット行のメニューから適用・削除できるようにする。
 
-- 範囲内: 保存(新規・同名上書き)、削除、適用、プリセット行の状態表示への反映、保存形式と移行
-- 範囲外: 名称変更、並べ替え、エクスポート・共有、計算画面のピルの基準の見直し(§7)
+- 範囲内: 保存(新規・同名上書き)、削除、適用、プリセット行の状態表示への反映、保存形式と移行、`docs/requirements.md` §3.5 の【設計案】を【確定】に改める(Q6)、組み込みプリセット「ホロじゃんルール」のローカル役を「なし」に変える(§6A)
+- 範囲外: 名称変更、並べ替え、エクスポート・共有、計算画面のピルの基準の見直し(§7。案A で確定)
 
 ## 2. 参照資料と設計判断の根拠
 
@@ -33,7 +34,19 @@
 4. UI は既存のプリセット行のメニューを拡張。組み込みと利用者プリセットを区切って並べ、利用者プリセット各行に削除ボタン、末尾に「現在のルールを保存…」(名前入力ダイアログ)。状態表示は一致したプリセット名(利用者プリセット名も)、一致なしは「カスタム」。
 5. #190 のピル基準は本 Issue で扱うか否かの案と推奨を出す。`findRulePreset` との統合を設計する。
 
-### 2.2 設計担当が決めた事項(統括への確認事項 §10 に判断要否を列挙)
+### 2.1a 第2版で確定した事項(オーナー回答・追加依頼。再検討しない)
+
+- Q1: 名前は 1〜20 文字(前後の空白を除く)。表示しきれないときは末尾を「…」で省略する(メニュー項目・左の状態表示とも)。
+- Q2: 同名の利用者プリセットへの保存は、確認の上で差し替える。
+- Q3: 現在のルールが既存プリセットと一致するとき・10 件保存済みのときは「現在のルールを保存…」を押せない(案どおり)。
+- Q4: ピルの基準は案A(`DEFAULT_RULE` =組み込み「雀魂・一番街ルール」との比較のまま。本 Issue では扱わない)。
+- Q5: 利用者プリセットが壊れて捨てられても通知しない。
+- Q6: `docs/requirements.md` §3.5 の【設計案】を【確定】に改める作業を製造範囲に含める。
+- Q7: 削除は確認ダイアログを挟む。
+- 追加依頼(1): 削除ボタン(タップ領域 48dp)の左に、押しても何も起きないセーフゾーン(8dp)を設ける。§5.4。
+- 追加依頼(2): `HOLOJAN_RULE.localYakuSet` を `'none'` にする(オーナー判断 2026-12-03。Issue #197 で確定した「ホロじゃんのプリセットのローカル役はホロじゃんセット」を覆す。ローカル役の選択肢としてのホロじゃんセットは残す)。§6A。
+
+### 2.2 設計担当が決めた事項(第1版で確認事項として提示し、第2版でオーナー回答により確定)
 
 | 論点 | 決定 |
 | --- | --- |
@@ -174,9 +187,10 @@ export function useUserPresets(): {
 
 **利用者プリセットの行**: `MenuItem` に `end?: ReactNode` を足し、`<div slot="end">` に入れる。中身は `IconButton`(`variant="standard"`、`label={`${name}を削除`}`、ゴミ箱のシンボル。`src/ui/icons` の既存の削除アイコンを使う。無ければ Material Symbols の `delete` を既存の方式で追加)。
 
-- 削除ボタンの `click`・`keydown`(Enter・Space)で `stopPropagation()` し、`md-menu-item` の `close-menu`(= 適用)を起こさない。押したらメニューを閉じて削除確認ダイアログを開く。
-- **実挙動未確認**: slot に入れた `md-icon-button` のクリックで `stopPropagation` すれば `md-menu-item` が `close-menu` を出さない、という前提は Material Web 2.5.0 の実物で確かめていない。製造担当は最初に確かめ、適用が走る場合は統括へ報告する(代案: 削除ボタンを持つ行を `MenuItem` ではなく自作の行にする。設計の差し戻しになる)。
-- 項目本文(名前)は 1 行で省略表示(`text-overflow: ellipsis`)。メニューの幅は `max-width: min(20rem, calc(100vw - 2rem))` 程度に抑える(実測値ではない。375px で横にはみ出さないことを受け入れ条件で確かめる)。
+- end slot の中身は `<div class="settings-preset-menu__end">` で、左から **セーフゾーン**(`<span class="settings-preset-menu__safe" aria-hidden="true">`、幅 8dp=`0.5rem`、高さは項目いっぱい)と削除ボタン(タップ領域 48dp)を並べる。セーフゾーンは何も描かず(背景も透明)、ラベルも付けない。
+- end slot のラッパー全体(セーフゾーンと削除ボタンを含む)で `click`・`pointerdown`・`keydown`(Enter・Space)の `stopPropagation()` を行い、`md-menu-item` の `close-menu`(= 適用)を起こさない。セーフゾーンのクリックでは適用も削除も起こらず、メニューも閉じない。削除ボタンのクリック・Enter・Space でだけ、メニューを閉じて削除確認ダイアログを開く。
+- **実挙動未確認**: end slot(セーフゾーン・削除ボタンとも)からの `stopPropagation` で `md-menu-item` が `close-menu` を出さない、という前提は Material Web 2.5.0 の実物で確かめていない。製造担当は最初に確かめ、適用が走る場合は統括へ報告する(代案: 削除ボタンを持つ行を `MenuItem` ではなく自作の行にする。設計の差し戻しになる)。
+- 項目本文(名前)は 1 行で、表示しきれないときは末尾を「…」で省略(`overflow: hidden`・`text-overflow: ellipsis`・`white-space: nowrap`。`slot="headline"` の div に `min-width: 0`)。左の状態表示も同じ(Q1)。メニューの幅は `max-width: min(20rem, calc(100vw - 2rem))` 程度に抑える(実測値ではない。375px で横にはみ出さないことを受け入れ条件で確かめる)。
 
 **保存ダイアログ**(`src/ui/settings/SavePresetDialog.tsx` 新規): `Dialog` の `headline`「現在のルールを保存」、本文は名前の `<input type="text">`(`PointField.tsx` と同じく素の input。`aria-label="名前"`、開いたら focus、`enterkeyhint="done"`)、名前の検査に反するときだけ input の下にエラー文(空のときは出さない。「20文字以内」「組み込みのプリセットと同じ名前です」)。`actions` は「キャンセル」(text)・「保存」(filled、検査に反するとき disabled)。Enter で保存と同じ動作。同名の利用者プリセットがあるときは「保存」で上書き確認ダイアログへ進む。
 
@@ -184,9 +198,30 @@ export function useUserPresets(): {
 
 **色・タップ領域**: 色はすべて `--md-sys-color-*` トークン(エラー文は `--md-sys-color-error`)。HEX を書かない。メニュー項目は `md-menu-item` 既定(高さ 48dp 以上)、削除ボタンは `md-icon-button` 既定(タップ領域 48dp)、input の高さは 48dp 以上(06号・requirements §4)。
 
+## 6A. 組み込みプリセット「ホロじゃんルール」のローカル役を「なし」にする
+
+### 6A.1 改訂内容と根拠
+
+- 変更: `src/core/rule-preset.ts` の `HOLOJAN_RULE` から `localYakuSet: 'holojan'` を除く(`DEFAULT_RULE` の `'none'` になる)。同ファイルのコメント(6行目・20行目の差分の説明)も改める。
+- 根拠: オーナー判断 2026-12-03(統括経由。Issue #113)。Issue #197 の確定事項「プリセットのローカル役はホロじゃんセット」(`docs/design/issue-197-holojan-set.md` §2 の 4)を覆す。ローカル役の選択肢「ホロじゃん」(`rule-items.ts:170`・`LocalYakuSet`)と、ホロじゃんセットの役の判定は残す。
+- 変更後の段位戦ルールとの差分は **`roundedMangan: true` と `tenhoDoubleYakuman: 'by-winning-tile'` の 2 項目**。統括の依頼文は「`roundedMangan: true` だけ」としているが、`HOLOJAN_RULE` には #198 由来の `tenhoDoubleYakuman: 'by-winning-tile'` があり(`rule-preset.ts`・`rule-preset.test.ts:105-109` で確認)、本変更はこれに触れない(統括への確認事項 Q8)。
+
+### 6A.2 影響の洗い出し(`grep -rn "HOLOJAN_RULE\|ホロじゃんルール\|'holojan'" src docs/mahjong-rules.md docs/requirements.md` の結果から)
+
+| 対象 | 影響 | 対応 |
+| --- | --- | --- |
+| `src/core/rule-preset.test.ts` I197-P01(103〜128行) | `toEqual` の期待値に `localYakuSet: 'holojan'` がある。出典コメントも #197 の差分 | 期待値から `localYakuSet` を除き、`expect(HOLOJAN_RULE.localYakuSet).toBe('none')` を足す。出典コメントを「Issue #113 のオーナー判断 2026-12-03(#197 の差分を改訂)」に改める。`findRulePreset({...HOLOJAN_RULE, localYakuSet: 'holojan'})` が `'custom'` になるケースを足す |
+| `rule-preset.test.ts` 99〜101行(`{...createDefaultRule(), localYakuSet:'holojan'}` が custom) | 変更後も custom のまま | 変更不要 |
+| `src/ui/settings/PresetRow.test.tsx`・`RuleSection.test.tsx` | `HOLOJAN_RULE` を参照するだけで値に依存しない | 変更不要(全体テストで確認) |
+| `situation-rules.test.ts`・`premise-rules.test.ts`・`local-yaku.test.ts`・`rule-storage.test.ts` の `'holojan'` | ローカル役の選択肢としての `'holojan'` で、プリセットではない | 変更不要 |
+| `src/ui/screen/HelpScreen.tsx:323` | ローカル役の選択肢の説明で、プリセットに触れていない | 変更不要 |
+| `docs/mahjong-rules.md` 10行 | 「差分は…ローカル役ホロじゃんセット」 | 「段位戦ルールとの差分は、切り上げ満貫あり・天和時のダブル役満は和了牌。ローカル役はなし(ホロじゃんセットはローカル役の選択肢として選べる)」に改め、「(Issue #197。…)。Issue #113 でローカル役をホロじゃんセットからなしに改訂(オーナー判断 2026-12-03)」と出典を足す。冒頭の更新日に Issue #113 の改訂を追記 |
+| `docs/design/issue-197-holojan-set.md` | §2 の 4 が旧仕様 | 設計書は 1 本だけ改訂する規定(02号)のため本設計では触れない。#197 は完了済みの記録として残し、本書 §6A を正とする(統括への確認事項 Q9) |
+| 保存済みのルール | ホロじゃんルールを適用して使っていた利用者(`localYakuSet: 'holojan'` を含む)は、更新後に状態表示が「カスタム」になる。ルールの値は変わらない(移行しない) | 移行は行わない(保存形式の変更ではないため `RULE_STORAGE_VERSION` も上げない)。統括への確認事項 Q10 |
+
 ## 6. #112(牌画像のダークテーマ)との重なり
 
-- 本 Issue が触るファイル: `src/core/rule-storage.ts`・`src/core/rule-preset.ts`・`src/core/user-presets.ts`(新規)・`src/ui/md/Menu.tsx`・`src/ui/settings/{PresetRow,RuleSection,SavePresetDialog,use-user-presets,index}.ts(x)`・`src/ui/settings/settings.css`・各テスト。アイコンを足す場合は `src/ui/icons`。
+- 本 Issue が触るファイル: `docs/requirements.md`・`docs/mahjong-rules.md`・`src/core/rule-storage.ts`・`src/core/rule-preset.ts`(とテスト)・`src/core/user-presets.ts`(新規)・`src/ui/md/Menu.tsx`・`src/ui/settings/{PresetRow,RuleSection,SavePresetDialog,use-user-presets,index}.ts(x)`・`src/ui/settings/settings.css`・各テスト。アイコンを足す場合は `src/ui/icons`。
 - #112 は牌画像とテーマが対象のため、重なる見込みは低い。**#112 が設定画面に項目(例: 牌の配色の切り替え)を足す場合は `src/ui/settings/settings.css`・`RuleSection.tsx` 以外の設定セクション・`src/ui/icons` で衝突しうる**。マージ順で後になる側が rebase で解消する(ファイル単位の追記なので機械的に解ける見込み)。
 
 ## 7. #190 のピル基準の扱い(案と推奨)
@@ -197,7 +232,7 @@ export function useUserPresets(): {
 | B | 基準を「現在一致しているプリセットの Rule」にする(一致なしは `DEFAULT_RULE`) | プリセット利用者にはピルが減る。ただしピルは計算の前提(ツモ損の方式・北の扱い)を示すもので、基準次第で出たり消えたりすると前提が読み取れなくなる。#190 の受け入れ条件・計算画面の改修が増える |
 | C | 別 Issue に切り出す | 判断を先送りできる。Issue が 1 本増える |
 
-推奨は A。ピルは「計算結果の前提が標準と違う」ことの表示であり、どのプリセットから来たかとは独立だから。統括への確認事項 Q4。
+**確定: 案A**(第2版。オーナー回答 Q4)。ピルは「計算結果の前提が組み込み『雀魂・一番街ルール』(`DEFAULT_RULE`)と違う」ことの表示であり、どのプリセットから来たかとは独立だから。
 
 ## 8. テスト
 
@@ -210,18 +245,20 @@ export function useUserPresets(): {
 
 - `RULE_STORAGE_VERSION` を上げる Issue は、`restoreStoredRule` に旧版の移行を足すこと(`mj3calc.rule` と利用者プリセットの両方に効く)。移行が無いと旧版のプリセットは捨てられる。
 - 名称変更を足す場合: `user-presets.ts` に `renameUserPreset(presets, from, to)` を足し、利用者プリセット行の end slot に編集ボタンを並べ、`SavePresetDialog` を初期値付きで再利用する。保存形式は変わらない。
-- #190 のピル基準: §7 の結論を #190 側の申し送りに反映する(統括)。
-- `docs/requirements.md` §3.5 の【設計案】の更新(Q6)。
+- #190 のピル基準: 案A で確定(§7)。#190 の申し送りは「#113 で検討し、`DEFAULT_RULE` 比較のままと決めた」として閉じる(統括)。
+- `HOLOJAN_RULE` のローカル役は本 Issue で「なし」に改訂した(§6A)。#197 設計書の該当記述は旧仕様。
+
+### 9.1 `docs/requirements.md` §3.5 の改訂(製造範囲。Q6)
+
+「- 【設計案】よく使う組み合わせを名前付きのプリセットとして保存できる(v2 以降。採否を含めて Issue #113 の着手時に決める)」を、「- 【確定】よく使う組み合わせを名前付きのプリセットとして端末に保存できる(上限 10 件。保存・削除。Issue #113)」に改める。冒頭の更新日の行に Issue #113 の改訂を追記する。
 
 ## 10. 統括への確認事項
 
-- Q1: 名前は前後の空白を除き、1〜20 文字(絵文字も 1 文字と数える)でよいか。
-- Q2: 同名の利用者プリセットへの保存は、上書き確認を経て差し替える方式でよいか(代案: 同名を禁止する)。
-- Q3: 現在のルールが既存のプリセット(組み込み・利用者)と一致しているときは「現在のルールを保存…」を押せなくする、でよいか。10 件保存済みのときも押せなくし、上書きも削除の後にしてもらう、でよいか。
-- Q4: #190 のピル基準は案 A(本 Issue では扱わず、`DEFAULT_RULE` 比較のまま)でよいか。
-- Q5: 利用者プリセットの一部が壊れて捨てられた(または全体が読めなかった)ときに、利用者へ通知を出さない、でよいか(現行のルール読み込み通知は `mj3calc.rule` のみ)。
-- Q6: `docs/requirements.md` §3.5 の「【設計案】よく使う組み合わせを…」を【確定】に改める作業を、本 Issue の製造に含めるか(含める場合は製造担当が同じブランチで直す)。
-- Q7: 削除は確認ダイアログを挟む、でよいか(代案: 即削除。取り消し手段は無い)。
+第1版の Q1〜Q7 はオーナー回答で確定した(§2.1a)。第2版で新たに出たもの:
+
+- Q8: 変更後のホロじゃんルールと段位戦ルールの差分は「切り上げ満貫あり」と「天和時のダブル役満は和了牌」の 2 項目になる(依頼文の「`roundedMangan: true` だけ」とは異なる)。天和の項目はそのまま残す、でよいか。
+- Q9: `docs/design/issue-197-holojan-set.md` は改訂せず(設計書は 1 本だけ改訂する規定のため)、本書 §6A を正とする、でよいか。改訂が要るなら別途の指示が必要。
+- Q10: 更新前にホロじゃんルールを適用していた利用者は、ルールの値はそのまま(ローカル役ホロじゃんセット)で、状態表示が「カスタム」に変わる。移行(ローカル役を「なし」に書き換える)はしない、でよいか。
 
 ## 11. 受け入れ条件
 
@@ -236,7 +273,12 @@ export function useUserPresets(): {
 | A5 | ダイアログで名前を空・空白のみ・21文字・「ホロじゃんルール」にする | いずれも「保存」disabled。21 文字と組み込み同名ではエラー文が出る、空ではエラー文が出ない。20 文字(絵文字 20 個)は保存できる |
 | A6 | 雀魂ルールを適用 → 状態「雀魂・一番街ルール」→ メニューで「テスト1」を選ぶ | ルールが赤なしになり状態「テスト1」 |
 | A7 | 別のルール(ツモ損を変える)で名前「テスト1」で保存 | 上書き確認ダイアログが出る。「キャンセル」で何も変わらない。「上書き」で保存件数は 1 のまま、`rule` が新しい値 |
-| A8 | 「テスト1」の削除ボタンを押す | ルールは変わらない(適用されない)。確認ダイアログ→「削除」で一覧から消え、localStorage の `presets` が空配列。状態表示は一致に応じて更新 |
+| A8 | 「テスト1」の削除ボタンを押す | ルールは変わらない(適用されない)。確認ダイアログ→「キャンセル」で何も変わらない。もう一度押して「削除」で一覧から消え、localStorage の `presets` が空配列。状態表示は一致に応じて更新 |
+| A8b | セーフゾーン: 利用者プリセットのある状態でメニューを開き、`.settings-preset-menu__safe` の `getBoundingClientRect()` を取って、その中心をクリック(`computer` の left_click)。続けて削除ボタンの左端から 4px 左もクリック | セーフゾーンの幅が 8px(±0.5px)で、削除ボタンのすぐ左にある。どちらのクリックでもルール(`localStorage` の `mj3calc.rule`)・利用者プリセットが変わらず、確認ダイアログが出ない。メニューは開いたまま |
+| A8c | 削除ボタンのタップ領域: 削除ボタンのホスト要素の `getBoundingClientRect()` | 幅・高さとも 48px 以上 |
+| A17 | `npx vitest run src/core/rule-preset.test.ts` と `grep -n "localYakuSet" src/core/rule-preset.ts` | テスト合格。`HOLOJAN_RULE` の定義に `localYakuSet` が無い。`HOLOJAN_RULE` と `DEFAULT_RULE` の差分が `roundedMangan`・`tenhoDoubleYakuman` の 2 項目だけ(I197-P01 の改訂後の期待値で確認) |
+| A18 | 画面: 設定画面で「ホロじゃんルール」を適用 | 状態表示「ホロじゃんルール」、ローカル役が「なし」、切り上げ満貫あり、天和時のダブル役満が和了牌。ローカル役をホロじゃんに変えると状態表示が「カスタム」。ローカル役の選択肢に「ホロじゃん」が残っている |
+| A19 | `git diff main -- docs/mahjong-rules.md docs/requirements.md` | mahjong-rules.md のプリセット「ホロじゃん」の項がローカル役なしに改まり、Issue #113・オーナー判断 2026-12-03 の出典がある。requirements.md §3.5 の該当行が【確定】になり、【設計案】が残っていない。両ファイルの更新日に #113 の追記がある |
 | A9 | `localStorage.setItem` で 10 件の利用者プリセット(すべて異なる Rule)を入れて再読込 → 一致しないルールにしてメニューを開く | 10 件が保存順で並び、「現在のルールを保存…」が disabled |
 | A10 | `presets` に、正常 1 件・`stored.version: 99` 1 件・`name: 5` 1 件・`stored.version: 1`(v1 形式で `localYaku: true`)1 件を入れて再読込 | 正常と v1 の 2 件だけ表示。v1 のものを適用するとローカル役セットが一番街。例外・白画面なし |
 | A11 | `mj3calc.userPresets` に `"{"` を入れて再読込 | 利用者プリセット 0 件で表示され、設定画面が通常どおり動く。`mj3calc.rule` は影響を受けない |
@@ -248,7 +290,7 @@ export function useUserPresets(): {
 
 ## 12. 実挙動未確認の箇所
 
-- §5.4 の、`md-menu-item` の end slot に置いた `md-icon-button` のクリック・キー操作で `stopPropagation` すれば適用(`close-menu`)が起きないこと(Material Web 2.5.0)。A8・A15 で確かめる。
+- §5.4 の、`md-menu-item` の end slot(セーフゾーンと `md-icon-button`)のクリック・キー操作で `stopPropagation` すれば適用(`close-menu`)が起きないこと(Material Web 2.5.0)。A8・A8b・A15 で確かめる。
 - メニューの `max-width` の値、および 375px で名前 20 文字のときの表示幅(A12 で確かめる)。
 - `md-divider` をメニュー内に置いたときの区切りの見た目と、矢印キーの移動で区切りが飛ばされること。
 
