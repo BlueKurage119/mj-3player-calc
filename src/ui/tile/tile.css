@@ -56,6 +56,12 @@ button.tile:active::after {
   opacity: 0.1;
 }
 
+/* 暗い牌を選択したときは、アプリのテーマ(明/暗・ダイナミックカラー)によらず明るくする。
+   secondary-fixed は明暗で同じ値のため、テーマに依存しない。不透明度は UI 監修で調整する */
+button.tile[data-tile-theme="dark"][aria-pressed="true"]::after {
+  opacity: 0.24;
+}
+
 /* フォーカス */
 .tile:focus-visible {
   outline: 2px solid var(--md-sys-color-secondary);
