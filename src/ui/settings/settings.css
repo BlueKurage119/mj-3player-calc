@@ -78,6 +78,8 @@
 
 .settings-preset-menu md-menu-item > [slot="headline"] {
   display: block;
+  /* メニューの幅から項目の左右の余白(1rem ずつ)を引いた幅。幅を明示しないと内容幅まで伸びて省略されない */
+  max-width: calc(min(20rem, 100vw - 2rem) - 2rem);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
