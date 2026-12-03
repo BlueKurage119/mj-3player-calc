@@ -19,6 +19,8 @@
     "icons:gen": "vite-node scripts/gen-icons.ts",
     "check:icons": "npm run icons:gen -- --check",
     "tiles:optimize": "sh scripts/optimize-tiles.sh",
+    "tiles:dark": "vite-node scripts/gen-dark-tiles.ts",
+    "check:tiles-dark": "npm run tiles:dark -- --check",
     "typecheck": "tsc -b",
     "lint": "biome lint",
     "format": "biome format --write",
