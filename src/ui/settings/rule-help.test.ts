@@ -6,7 +6,7 @@ import {
 } from './rule-help';
 
 describe('D6-rule-help (§4.4)', () => {
-  it('D6-rule-help-keys: help対象キーが9項目と完全に一致する', () => {
+  it('D6-rule-help-keys: help対象キーが10項目と完全に一致する', () => {
     const keys = Object.keys(RULE_HELP_TEXTS).sort();
     const expectedKeys = [
       'depositPoint',
@@ -17,7 +17,8 @@ describe('D6-rule-help (§4.4)', () => {
       'north',
       'openRiichi',
       'red',
-      'roundedMangan'
+      'roundedMangan',
+      'tenhoDoubleYakuman'
     ].sort();
 
     expect(keys).toEqual(expectedKeys);
@@ -46,6 +47,9 @@ describe('D6-rule-help (§4.4)', () => {
     );
     expect(RULE_HELP_TEXTS.doubleYakuman).toBe(
       '国士無双十三面待ち・四暗刻単騎・純正九蓮宝燈・大四喜と、ローカル役の純正緑一色・大七星をダブル役満にします。オフのときは役満です。'
+    );
+    expect(RULE_HELP_TEXTS.tenhoDoubleYakuman).toBe(
+      '天和のとき、国士無双・九蓮宝燈・四暗刻を、最後に入力した牌を和了牌として十三面待ち・純正・単騎かどうか判別します。常にダブルでは最も高い読み方で計算します。ダブル役満がオフのときは使いません。'
     );
     expect(RULE_HELP_TEXTS.localYakuSet).toBe(
       '一番街ルールのローカル役をまとめてオン・オフします。'

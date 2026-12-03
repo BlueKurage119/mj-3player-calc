@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDefaultRule } from '../../core/rule';
@@ -171,9 +171,9 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
       false
     );
 
-    // 理由: help ツールチップが仕様の9項目 (赤ドラ・北の扱い・積み棒・供託・切り上げ満貫・役満の複合・ダブル役満・オープン立直・ローカル役) のみ出力されることを検証するため
+    // 理由: help ツールチップが仕様の10項目 (赤ドラ・北の扱い・積み棒・供託・切り上げ満貫・役満の複合・ダブル役満・天和時のダブル役満・オープン立直・ローカル役) のみ出力されることを検証するため
     const helpMatches = html.match(/id="help-[^"]+"/g) ?? [];
-    expect(helpMatches).toHaveLength(9);
+    expect(helpMatches).toHaveLength(10);
     expect(html.includes('id="help-tsumoLoss"')).toBe(false);
     expect(html.includes('id="help-north"')).toBe(true);
     expect(html.includes('id="help-localYakuSet"')).toBe(true);
@@ -181,6 +181,7 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
     expect(html.includes('id="help-roundedMangan"')).toBe(true);
     expect(html.includes('id="help-multipleYakuman"')).toBe(true);
     expect(html.includes('id="help-doubleYakuman"')).toBe(true);
+    expect(html.includes('id="help-tenhoDoubleYakuman"')).toBe(true);
     expect(html.includes('id="help-honbaPoint"')).toBe(true);
     expect(html.includes('id="help-depositPoint"')).toBe(true);
     expect(html.includes('id="help-red"')).toBe(true);
@@ -305,5 +306,87 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
         css
       )
     ).toBe(true);
+  });
+
+  it('I198-RuleSection-tenhoDoubleYakuman-disabled: ダブル役満オフで2ボタンが無効表示・選択値維持・クリック無効になり、ヘルプは有効のまま', () => {
+    const onRuleValueChange = vi.fn();
+    const { container, rerender } = render(
+      <HelpTooltipScope>
+        <RuleSection
+          rule={{
+            ...defaultRule,
+            doubleYakuman: false,
+            tenhoDoubleYakuman: 'by-winning-tile'
+          }}
+          initialOpen={true}
+          onResetToRanked={() => {}}
+          onRuleValueChange={onRuleValueChange}
+        />
+      </HelpTooltipScope>
+    );
+
+    const group = container.querySelector(
+      '[role="radiogroup"][aria-label="天和時のダブル役満"]'
+    );
+    expect(group).not.toBeNull();
+    const buttons = Array.from(
+      group?.querySelectorAll('button[role="radio"]') ?? []
+    ) as HTMLButtonElement[];
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]?.textContent).toBe('常にダブル');
+    expect(buttons[1]?.textContent).toBe('和了牌で判別');
+    expect(buttons[0]?.disabled).toBe(true);
+    expect(buttons[1]?.disabled).toBe(true);
+    expect(buttons[0]?.getAttribute('aria-checked')).toBe('false');
+    expect(buttons[1]?.getAttribute('aria-checked')).toBe('true');
+
+    buttons[0]?.click();
+    expect(onRuleValueChange).not.toHaveBeenCalled();
+
+    const row = group?.closest('.settings-row');
+    const labelEl = row?.querySelector('.settings-row__label');
+    expect(labelEl?.classList.contains('settings-row__label--disabled')).toBe(
+      true
+    );
+
+    const helpBtn = row?.querySelector(
+      'button[aria-describedby="help-tenhoDoubleYakuman"]'
+    ) as HTMLButtonElement | null;
+    expect(helpBtn).not.toBeNull();
+    expect(helpBtn?.disabled).toBe(false);
+    if (!helpBtn) return;
+    fireEvent.click(helpBtn);
+    const tooltip = row?.querySelector('#help-tenhoDoubleYakuman');
+    expect(tooltip?.hasAttribute('hidden')).toBe(false);
+    expect(tooltip?.textContent).toBe(
+      '天和のとき、国士無双・九蓮宝燈・四暗刻を、最後に入力した牌を和了牌として十三面待ち・純正・単騎かどうか判別します。常にダブルでは最も高い読み方で計算します。ダブル役満がオフのときは使いません。'
+    );
+
+    rerender(
+      <HelpTooltipScope>
+        <RuleSection
+          rule={{
+            ...defaultRule,
+            doubleYakuman: true,
+            tenhoDoubleYakuman: 'by-winning-tile'
+          }}
+          initialOpen={true}
+          onResetToRanked={() => {}}
+          onRuleValueChange={onRuleValueChange}
+        />
+      </HelpTooltipScope>
+    );
+    expect(buttons[0]?.disabled).toBe(false);
+    expect(buttons[1]?.disabled).toBe(false);
+    expect(buttons[1]?.getAttribute('aria-checked')).toBe('true');
+    expect(labelEl?.classList.contains('settings-row__label--disabled')).toBe(
+      false
+    );
+
+    buttons[0]?.click();
+    expect(onRuleValueChange).toHaveBeenCalledWith(
+      'tenhoDoubleYakuman',
+      'always'
+    );
   });
 });
