@@ -36,13 +36,13 @@ export interface LoadedRule {
   found: boolean;
 }
 
-const pickRule = (rule: Rule): Record<string, unknown> => {
+const pickRule = (rule: Rule): Rule => {
   const keys = Object.keys(DEFAULT_RULE) as (keyof Rule)[];
   const picked: Record<string, unknown> = {};
   for (const key of keys) {
     picked[key] = rule[key];
   }
-  return picked;
+  return picked as unknown as Rule;
 };
 
 const createResetResult = (resetReason: RuleResetReason): LoadedRule => ({
@@ -100,30 +100,15 @@ export const migrateV2Rule = (
 ): Record<string, unknown> =>
   'tenhoDoubleYakuman' in raw ? raw : { ...raw, tenhoDoubleYakuman: 'always' };
 
+export const toStoredRule = (rule: Rule): StoredRule => ({
+  version: RULE_STORAGE_VERSION,
+  rule: pickRule(rule)
+});
+
 export const serializeRule = (rule: Rule): string =>
-  JSON.stringify({
-    version: RULE_STORAGE_VERSION,
-    rule: pickRule(rule)
-  });
+  JSON.stringify(toStoredRule(rule));
 
-export const restoreRule = (raw: string | null): LoadedRule => {
-  if (raw === null) {
-    return {
-      rule: createDefaultRule(),
-      issues: [],
-      reset: false,
-      resetReason: null,
-      found: false
-    };
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return createResetResult('parse');
-  }
-
+export const restoreStoredRule = (parsed: unknown): LoadedRule => {
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     return createResetResult('format');
   }
@@ -172,6 +157,27 @@ export const restoreRule = (raw: string | null): LoadedRule => {
     resetReason: null,
     found: true
   };
+};
+
+export const restoreRule = (raw: string | null): LoadedRule => {
+  if (raw === null) {
+    return {
+      rule: createDefaultRule(),
+      issues: [],
+      reset: false,
+      resetReason: null,
+      found: false
+    };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return createResetResult('parse');
+  }
+
+  return restoreStoredRule(parsed);
 };
 
 export const loadRule = (

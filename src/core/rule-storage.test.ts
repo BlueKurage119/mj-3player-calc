@@ -8,8 +8,10 @@ import {
   migrateV1Rule,
   migrateV2Rule,
   restoreRule,
+  restoreStoredRule,
   saveRule,
-  serializeRule
+  serializeRule,
+  toStoredRule
 } from './rule-storage';
 
 /** 全項目を所定値以外に変えたルール */
@@ -571,5 +573,49 @@ describe('v2 保存形式からの移行と版3の往復 (I198-S01〜S04)', () =
     const roundTrip = restoreRule(serializeRule(v3Rule));
     expect(roundTrip.issues).toEqual([]);
     expect(compareRules(roundTrip.rule, v3Rule)).toBe(true);
+  });
+});
+
+describe('toStoredRule・restoreStoredRule の単体検証 (I113)', () => {
+  it('I113-S01: toStoredRule は版3と15項目のみの Rule を返し、余分なキーを除外する', () => {
+    const custom = createCustomRule();
+    const withExtra = {
+      ...custom,
+      extraKey: 'ignored'
+    } as unknown as Rule;
+    const stored = toStoredRule(withExtra);
+
+    expect(stored.version).toBe(RULE_STORAGE_VERSION);
+    expect(Object.keys(stored.rule).sort()).toEqual(
+      Object.keys(DEFAULT_RULE).sort()
+    );
+    expect(compareRules(stored.rule, custom)).toBe(true);
+    expect('extraKey' in stored.rule).toBe(false);
+  });
+
+  it('I113-S02: restoreStoredRule は JSON 解析済みの値から復元・移行・エラー判定を行う', () => {
+    const custom = createCustomRule();
+    const restored = restoreStoredRule(toStoredRule(custom));
+    expect(restored.reset).toBe(false);
+    expect(restored.resetReason).toBeNull();
+    expect(restored.issues).toEqual([]);
+    expect(restored.found).toBe(true);
+    expect(compareRules(restored.rule, custom)).toBe(true);
+
+    // 未知バージョンや非オブジェクトでは reset
+    const badVersion = restoreStoredRule({ version: 99, rule: custom });
+    expect(badVersion.reset).toBe(true);
+    expect(badVersion.resetReason).toBe('version');
+
+    const badShape = restoreStoredRule(null);
+    expect(badShape.reset).toBe(true);
+    expect(badShape.resetReason).toBe('format');
+
+    const badRule = restoreStoredRule({
+      version: RULE_STORAGE_VERSION,
+      rule: null
+    });
+    expect(badRule.reset).toBe(true);
+    expect(badRule.resetReason).toBe('format');
   });
 });

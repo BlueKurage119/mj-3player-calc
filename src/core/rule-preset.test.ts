@@ -16,7 +16,12 @@ import {
   HONBA_POINT_STEP,
   type Rule
 } from './rule';
-import { findRulePreset, HOLOJAN_RULE, RULE_PRESETS } from './rule-preset';
+import {
+  findRulePreset,
+  HOLOJAN_RULE,
+  matchPreset,
+  RULE_PRESETS
+} from './rule-preset';
 
 describe('B3: ルールプリセット (B3-P01〜B3-P06)', () => {
   test('B3-P01: RULE_PRESETS の構成', () => {
@@ -144,5 +149,33 @@ describe('B3: ルールプリセット (B3-P01〜B3-P06)', () => {
     const frozen = Object.freeze(createDefaultRule());
     expect(() => findRulePreset(frozen)).not.toThrow();
     expect(findRulePreset(frozen)).toBe('ranked');
+  });
+
+  test('I113-P01: matchPreset は組み込み優先・利用者配列順・不一致時は custom を返す', () => {
+    const redZero = { ...createDefaultRule(), red: 0 as const };
+    const kuitanOff = { ...createDefaultRule(), kuitan: false };
+    const userPresets = [
+      { name: '標準の別名', rule: createDefaultRule() },
+      { name: '赤なし', rule: redZero },
+      { name: '赤なし重複', rule: redZero }
+    ];
+
+    expect(matchPreset(createDefaultRule(), userPresets)).toEqual({
+      kind: 'builtin',
+      id: 'ranked',
+      name: '雀魂・一番街ルール'
+    });
+    expect(matchPreset(HOLOJAN_RULE, userPresets)).toEqual({
+      kind: 'builtin',
+      id: 'holojan',
+      name: 'ホロじゃんルール'
+    });
+    expect(matchPreset(redZero, userPresets)).toEqual({
+      kind: 'user',
+      name: '赤なし'
+    });
+    expect(matchPreset(kuitanOff, userPresets)).toEqual({
+      kind: 'custom'
+    });
   });
 });

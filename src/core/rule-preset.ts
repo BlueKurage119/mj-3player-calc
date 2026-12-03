@@ -48,3 +48,26 @@ export const findRulePreset = (
   }
   return 'custom';
 };
+
+export type PresetMatch =
+  | { kind: 'builtin'; id: RulePresetId; name: string }
+  | { kind: 'user'; name: string }
+  | { kind: 'custom' };
+
+/** 組み込み → 利用者(配列順)の順に compareRules で照合する */
+export const matchPreset = (
+  rule: Readonly<Rule>,
+  userPresets: readonly { name: string; rule: Readonly<Rule> }[]
+): PresetMatch => {
+  for (const preset of RULE_PRESETS) {
+    if (compareRules(rule, preset.rule)) {
+      return { kind: 'builtin', id: preset.id, name: preset.name };
+    }
+  }
+  for (const preset of userPresets) {
+    if (compareRules(rule, preset.rule)) {
+      return { kind: 'user', name: preset.name };
+    }
+  }
+  return { kind: 'custom' };
+};
