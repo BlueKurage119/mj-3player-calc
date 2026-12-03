@@ -1,7 +1,7 @@
 # ダーク牌画像素材 (assets-dark)
 
 このディレクトリに含まれる SVG ファイルは、`src/ui/tile/assets/` の図柄 29 ファイルをダークテーマ向けに色変換した生成物です。手動での編集は行わないでください。
-（ダーク表示用の表の下地は `src/ui/tile/base/dark-Front.svg`、裏は明暗共通で `src/ui/tile/base/Back.svg` を使用しています）
+（ダーク表示用の表の下地は `src/ui/tile/base/dark-Front.svg`、裏は明暗共通で、色を変更した `src/ui/tile/base/Back.svg` を使用しています）
 
 ## 生成元・変換表・権利
 

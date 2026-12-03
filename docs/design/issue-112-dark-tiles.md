@@ -9,6 +9,7 @@
 | 版 | 日付 | 内容 |
 | --- | --- | --- |
 | 初版 | 2026-12-03 | 新規作成 |
+| 第3版補3 | 2026-12-03 | UI 監修(オーナー指示): 裏の色を橙から `#489da6`(C 案)に変更。「裏は明暗とも橙」の確定を覆す(§2.3・§5) |
 | 第3版補2 | 2026-12-03 | UI 監修(オーナー指示): 手牌編集などで暗い牌を選択したときは、アプリのテーマによらず明るくする(§2.7)。混色比は問題なし(確定: 色 0.5・紺 0.8) |
 | 第3版補 | 2026-12-03 | `data-tile-theme` は暗のときだけ付ける(既存テストの HTML 正規表現を保つため。統括判断) |
 | 第3版 | 2026-12-03 | 設計承認の条件を反映: 共有画像は常にライトテーマ・明るい牌【確定】、docs/requirements.md:76 に「ダーク牌は実行時キャッシュ」を追記(設計書の変更範囲に含める) |
@@ -40,7 +41,7 @@
 | `stroke:#fff` の用途 | 同上 | 筒子の色付き円の上の白い破線の輪(`stroke-dasharray`) |
 | 変換の試作 | 作業用ディレクトリで §2.2 の変換表を Node スクリプトで 29 ファイルに適用 | 表に無い色の出現なし。出力 29 ファイル合計 **264,583 B**(元と同じ。色文字列の長さが同じため) |
 | livewing の dark 下地 | `ref-repo/mahjong-calc/src/components/tile/images/dark/bg.svg` を表示 | `<rect width=300 height=400 fill="#404040" rx="30"/>` と `<rect x=4 y=4 width=292 height=392 fill="black" rx="26"/>` |
-| livewing の裏 | `images/` 配下を確認、`index.tsx` 36 行目 | dark 用の裏は**無い**。明暗どちらも同じ `back.svg`(本プロジェクトの `base/Back.svg` と同じ橙)を使う |
+| livewing の裏 | `images/` 配下を確認、`index.tsx` 36 行目 | dark 用の裏は**無い**。明暗どちらも同じ `back.svg`(設計時点では本プロジェクトの `base/Back.svg` と同じ橙。のち UI 監修で色を変更、§2.3)を使う |
 | livewing の設定 | `src/lib/config.ts` | `tileColor: 'auto' \| 'auto-inverted' \| 'light' \| 'dark'`、既定 `'light'`(`src/lib/store/state.ts` 23 行目) |
 | 出力ファイル名 | 既存の本番ビルド出力 `ls dist/assets` | `Back-D4SkAiAl.svg` のように `[name]-[hash].svg`。SVG 30 件、`dist/sw.js` 内の `.svg` 31 件(30 件+アイコン等) |
 | workbox の設定項目 | `node_modules/workbox-build/build/types.d.ts` を grep | `globIgnores?: Array<string>`(377 行目)、`runtimeCaching?: Array<RuntimeCaching>`(334 行目)がある |
@@ -127,8 +128,10 @@ A を採る。生成物と変換表のずれは、`scripts/dark-tiles.test.ts` �
 ### 2.3 下地と裏
 
 - 表の下地: `base/dark-Front.svg` = livewing `images/dark/bg.svg` の内容そのまま(外枠 `#404040`・内側 `black`、`rx` 30/26)。MIT。改名のみ。
-- **【確定】裏**(オーナー 2026-12-03): 明暗とも既存の `base/Back.svg`(橙)を使う。livewing も同じ扱い(1.3)。暗い画面でも裏とわかり、素材と権利表示が増えない。
-  - 代案: 暗い橙の裏を新規に作る(本プロジェクトの自作素材になる)。採る場合は色をオーナーが指定する。
+- **【確定】裏**(オーナー 2026-12-03、UI 監修で改訂): 明暗とも `base/Back.svg` を使う。ただし色は livewing 原本の橙 `#fb923c`(色相55・クロマ55・トーン70)から、**アプリのターシャリー色相(206)でクロマを 24→36 に上げた `#489da6`(トーン60)に変更**する(オーナーの指示「ターシャリーカラーのクロマ値を少し上げた色」・C 案採用)。これにより、従来【確定】としていた「裏は明暗とも橙」を、オーナー判断(2026-12-03)で覆した。
+  - 方式: `Back.svg` の `fill` を焼き込む(SVG 内の色。06 号例外 3 のとおり牌画像側で色を持つ)。トークンへの追従はしない(`<img>` の SVG では CSS 変数が効かないため。追従方式は影響が大きく採らない)。明の裏も同じ色に変わる。ファイル数・precache・バンドルは変わらない(ファイルは 1 つのまま、サイズはほぼ同じ)。
+  - 権利表示: `Back.svg` は livewing の `back.svg` の形(`rx`)を使い、色だけ変更した派生物。`base/README.md`・`CREDITS.md` に「色のみ変更」と記載(license-data.ts は素材名・MIT・著作権表示のみで変更不要)。
+  - 検査: `grep -c 'fill="#489da6"' src/ui/tile/base/Back.svg` が 1、`fb923c` が `src/` に残っていない。
 
 ### 2.4 牌テーマの設定(`theme-config.ts`)
 
@@ -250,7 +253,7 @@ export function useTileTheme(): TileThemeState & { setPreference(p: TileThemePre
 12. 【重】`npm run dev` で `?gallery=tiles` を開き(dev 専用)、明・暗の全牌と暗の状態バリエーションを目視し、暗の牌で (a) 筒子・索子・萬子・字牌の図柄が判別できる (b) 赤ドラ(赤 5 筒・赤 5 索)と通常の 5 が見分けられる (c) ホバー/押下で暗の牌が明るくなる、をスクリーンショットで報告する(見た目の良否は UI 監修でオーナーが判断。ここでは報告まで)。
 13. 【重】共有画像を生成し、牌が明(白い牌)で描かれている(牌テーマを暗にしていても)。
 14. 【軽】`git diff main -U0 -- 'src/**/*.css' 'src/**/*.tsx' 'src/ui/tile/*.ts' | grep -E '^\+' | grep -v '^+++' | grep -nE '#[0-9a-fA-F]{3,8}([^0-9a-fA-F]|$)|rgba?\('` が 0 件(06号例外3。macOS の `git grep` では `\b` が効かないため使わない)。ヒットがコメント中の Issue 番号(`#112` 等)だけなら合格とし、その旨を報告する。`scripts/dark-tiles.ts` の HEX は対象外(生成スクリプトであり CSS・TSX ではない)。
-15. 【軽】`CREDITS.md`(Workbox 追記を含む)・`base/README.md`・`assets-dark/README.md`・`README.md` に §2.9 の内容がある。`git diff main -- src/ui/license/license-data.ts` が空(素材名・CC0/MIT 表示が変わっていない)。ホームディレクトリ名・絶対パスが差分に無い(`git diff main -- . ':!docs/design/issue-112-dark-tiles.md' | grep -n '/Users/\|/home/'` が 0 件。本設計書はこの検査文字列自体を含むため除外し、本設計書はホームディレクトリ名を目視で確認する)。
+15. 【軽】(第3版補3)`grep -c 'fill="#489da6"' src/ui/tile/base/Back.svg` が 1、`git grep -ci fb923c -- src` が 0、`base/README.md`・`CREDITS.md` に `Back.svg` は色のみ変更と書かれている。あわせて、`CREDITS.md`(Workbox 追記を含む)・`base/README.md`・`assets-dark/README.md`・`README.md` に §2.9 の内容がある。`git diff main -- src/ui/license/license-data.ts` が空(素材名・CC0/MIT 表示が変わっていない)。ホームディレクトリ名・絶対パスが差分に無い(`git diff main -- . ':!docs/design/issue-112-dark-tiles.md' | grep -n '/Users/\|/home/'` が 0 件。本設計書はこの検査文字列自体を含むため除外し、本設計書はホームディレクトリ名を目視で確認する)。
 
 ## 4. 後続 Issue への引き継ぎ
 
@@ -266,7 +269,7 @@ export function useTileTheme(): TileThemeState & { setPreference(p: TileThemePre
 | 選択肢の構成 | 【確定】(オーナー 2026-12-03) | 自動/明/暗。自動は OS ではなくアプリのテーマ設定の解決後の値に追従 |
 | 既定値 | 【確定】(同) | 明 |
 | 設定の見出し・表示名 | 【確定】(同) | 見出し「牌」、自動/明/暗 |
-| 裏の色 | 【確定】(同) | 明暗とも既存の橙の `Back.svg` |
+| 裏の色 | 【確定】(オーナー 2026-12-03、UI 監修で改訂) | 明暗とも `Back.svg`、色は橙から `#489da6`(ターシャリー色相・クロマ36・トーン60)に変更(従来の橙の確定を覆した) |
 | 読み込み失敗時に明へ切り替える代替 | 【確定】(同) | 採用(onError、その牌だけ) |
 | パステルの混色比・暗の状態層の色 | 【確定】(同) | 初期値は色 0.5・紺 0.8、`secondary-fixed`。製造後にギャラリーで UI 監修して調整 |
 | 共有画像の牌は常に明 | 【確定】(オーナー 2026-12-03) | 共有画像は常にライトテーマ・明るい牌(牌テーマが暗でも変わらない) |

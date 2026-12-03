@@ -24,7 +24,7 @@
 - コミット: `6550200`
 - ライセンス: MIT License (Copyright 2021 livewing.net、全文はリポジトリルートの `LICENSE` を参照)
 - 使用内容:
-  - 表の下地 `bg.svg`・裏 `back.svg` を内容そのままで `Front.svg`・`Back.svg` に改名して使用
+  - 表の下地 `bg.svg` を内容そのままで `Front.svg` に改名して使用。裏 `back.svg` は `Back.svg` に改名し、色(`fill`)のみ本プロジェクトで変更して使用(形は元のまま)
   - ダーク表示用の表の下地 `images/dark/bg.svg` を内容そのままで `dark-Front.svg` に改名して使用
   - 絵柄を下地に重ねて 0.9 倍に縮小する配置を参考にした
 
