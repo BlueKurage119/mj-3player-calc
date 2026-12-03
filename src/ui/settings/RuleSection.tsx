@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import type React from 'react';
 import type { Rule } from '../../core/rule';
 import { RULE_ITEMS } from '../../core/rule-items';
+import type { UserPreset } from '../../core/user-presets';
 import { SYMBOL_EXPAND_MORE, SymbolIcon } from '../icons';
 import { FocusRing, Ripple } from '../md';
 import { PresetRow } from './PresetRow';
@@ -9,6 +10,7 @@ import { RuleItemRow } from './RuleItemRow';
 import { BASIC_RULE_KEYS, DETAIL_RULE_GROUPS } from './rule-groups';
 import { changedDetailLabels, formatChangedSummary } from './settings-logic';
 import { useRuleSettings } from './use-rule-settings';
+import { useUserPresets } from './use-user-presets';
 
 const RULE_ITEM_MAP = new Map(RULE_ITEMS.map(item => [item.key, item]));
 
@@ -17,6 +19,9 @@ export interface RuleSectionProps {
   initialOpen?: boolean;
   onApplyPreset?: (rule: Rule) => void;
   onRuleValueChange?: <K extends keyof Rule>(key: K, value: Rule[K]) => void;
+  userPresets?: readonly UserPreset[] | undefined;
+  onSaveUserPreset?: ((name: string) => void) | undefined;
+  onRemoveUserPresets?: ((names: readonly string[]) => void) | undefined;
 }
 
 export function RuleSection(props: RuleSectionProps): React.JSX.Element {
@@ -27,6 +32,9 @@ export function RuleSection(props: RuleSectionProps): React.JSX.Element {
         initialOpen={props.initialOpen}
         onApplyPreset={props.onApplyPreset}
         onRuleValueChange={props.onRuleValueChange}
+        userPresets={props.userPresets}
+        onSaveUserPreset={props.onSaveUserPreset}
+        onRemoveUserPresets={props.onRemoveUserPresets}
       />
     );
   }
@@ -35,12 +43,19 @@ export function RuleSection(props: RuleSectionProps): React.JSX.Element {
 
 function RuleSectionConnected(props: RuleSectionProps): React.JSX.Element {
   const settings = useRuleSettings();
+  const userPresets = useUserPresets();
+  const currentRule = props.rule ?? settings.rule;
   return (
     <RuleSectionView
-      rule={props.rule ?? settings.rule}
+      rule={currentRule}
       initialOpen={props.initialOpen}
       onApplyPreset={props.onApplyPreset ?? settings.setRule}
       onRuleValueChange={props.onRuleValueChange ?? settings.setRuleValue}
+      userPresets={props.userPresets ?? userPresets.presets}
+      onSaveUserPreset={
+        props.onSaveUserPreset ?? (name => userPresets.save(name, currentRule))
+      }
+      onRemoveUserPresets={props.onRemoveUserPresets ?? userPresets.remove}
     />
   );
 }
@@ -50,13 +65,19 @@ interface RuleSectionViewProps {
   initialOpen?: boolean | undefined;
   onApplyPreset: (rule: Rule) => void;
   onRuleValueChange: <K extends keyof Rule>(key: K, value: Rule[K]) => void;
+  userPresets?: readonly UserPreset[] | undefined;
+  onSaveUserPreset?: ((name: string) => void) | undefined;
+  onRemoveUserPresets?: ((names: readonly string[]) => void) | undefined;
 }
 
 function RuleSectionView({
   rule,
   initialOpen = false,
   onApplyPreset,
-  onRuleValueChange
+  onRuleValueChange,
+  userPresets,
+  onSaveUserPreset,
+  onRemoveUserPresets
 }: RuleSectionViewProps): React.JSX.Element {
   const [open, setOpen] = useState(initialOpen);
   const summaryButtonId = useId();
@@ -70,7 +91,13 @@ function RuleSectionView({
       <h2 className="settings-section__title">ルール</h2>
 
       {/* プリセット行 */}
-      <PresetRow rule={rule} onApplyPreset={onApplyPreset} />
+      <PresetRow
+        rule={rule}
+        onApplyPreset={onApplyPreset}
+        userPresets={userPresets}
+        onSaveUserPreset={onSaveUserPreset}
+        onRemoveUserPresets={onRemoveUserPresets}
+      />
 
       {/* 基本5項目 */}
       <div className="settings-rules-group">

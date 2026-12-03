@@ -14,11 +14,21 @@ export interface DialogProps {
   actions?: React.ReactNode | undefined;
   children?: React.ReactNode | undefined;
   onClose?: ((returnValue: string) => void) | undefined;
+  onClosed?: (() => void) | undefined;
   className?: string | undefined;
 }
 
 export function Dialog(props: DialogProps): React.JSX.Element {
-  const { ref, open, headline, actions, children, onClose, className } = props;
+  const {
+    ref,
+    open,
+    headline,
+    actions,
+    children,
+    onClose,
+    onClosed,
+    className
+  } = props;
   const innerRef = useRef<MdDialog | null>(null);
 
   const handleRef = (el: MdDialog | null) => {
@@ -47,6 +57,22 @@ export function Dialog(props: DialogProps): React.JSX.Element {
       el.removeEventListener('close', handleClose);
     };
   }, [onClose]);
+
+  useEffect(() => {
+    const el = innerRef.current;
+    if (!el || !onClosed) {
+      return;
+    }
+
+    const handleClosed = () => {
+      onClosed();
+    };
+
+    el.addEventListener('closed', handleClosed);
+    return () => {
+      el.removeEventListener('closed', handleClosed);
+    };
+  }, [onClosed]);
 
   return (
     <div style={{ position: 'fixed', zIndex: 30 }}>
