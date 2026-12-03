@@ -320,7 +320,7 @@ export function HelpView({
 
               <h3 className="help-screen__subheading">{localYakuLabel}</h3>
               <p>
-                {`設定の「${localYakuLabel}」で、採用するローカル役のセットを選びます。既定はなしです。一番街を選ぶと、一番街ルールのローカル役をまとめて採用します。${openRiichiLabel}は、設定の「${openRiichiLabel}」で別にオン・オフします。`}
+                {`設定の「${localYakuLabel}」で、採用するローカル役のセットを選びます。既定はなしです。一番街を選ぶと、一番街ルールのローカル役をまとめて採用します。ホロじゃんを選ぶと、ホロじゃんで採用されているローカル役(三風刻を含む)を採用します。${openRiichiLabel}は、設定の「${openRiichiLabel}」で別にオン・オフします。`}
               </p>
             </div>
           </Disclosure>
