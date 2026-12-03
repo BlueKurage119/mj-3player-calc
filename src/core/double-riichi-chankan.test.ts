@@ -62,6 +62,7 @@ const defaultRule: Rule = {
   accumlatedYakuman: true,
   multipleYakuman: true,
   doubleYakuman: true,
+  tenhoDoubleYakuman: 'always',
   north: 'nukidora',
   tsumoLoss: 'loss',
   localYakuSet: 'ichibangai',

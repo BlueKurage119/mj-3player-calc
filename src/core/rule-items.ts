@@ -9,7 +9,12 @@ import {
   type Rule
 } from './rule';
 
-export type SelectRuleKey = 'red' | 'doubleWindFu' | 'north' | 'tsumoLoss';
+export type SelectRuleKey =
+  | 'red'
+  | 'doubleWindFu'
+  | 'tenhoDoubleYakuman'
+  | 'north'
+  | 'tsumoLoss';
 export type NumberRuleKey = 'honbaPoint' | 'depositPoint';
 /** 残り8項目(boolean 7項目と、スイッチで操作する localYakuSet) */
 export type SwitchRuleKey = Exclude<keyof Rule, SelectRuleKey | NumberRuleKey>;
@@ -143,6 +148,16 @@ export const RULE_ITEMS: readonly RuleItem[] = [
     kind: 'switch',
     label: 'ダブル役満',
     defaultValue: DEFAULT_RULE.doubleYakuman
+  },
+  {
+    key: 'tenhoDoubleYakuman',
+    kind: 'select',
+    label: '天和時のダブル役満',
+    options: [
+      { value: 'always', label: '常にダブル' },
+      { value: 'by-winning-tile', label: '和了牌で判別' }
+    ],
+    defaultValue: DEFAULT_RULE.tenhoDoubleYakuman
   },
   {
     key: 'localYakuSet',

@@ -6,6 +6,7 @@ import {
   type RuleStorage,
   loadRule,
   migrateV1Rule,
+  migrateV2Rule,
   restoreRule,
   saveRule,
   serializeRule
@@ -23,6 +24,7 @@ const createCustomRule = (): Rule => ({
   accumlatedYakuman: false,
   multipleYakuman: false,
   doubleYakuman: false,
+  tenhoDoubleYakuman: 'by-winning-tile',
   north: 'yakuhai',
   tsumoLoss: 'north-split',
   localYakuSet: 'ichibangai',
@@ -145,7 +147,7 @@ describe('ルールの保存と版管理 (B2-S01〜S12)', () => {
 
   it('B2-S06: 版番号不一致による全体リセット', () => {
     const custom = createCustomRule();
-    const invalidVersions = [undefined, '1', '2', 3, 0, 1.5, null];
+    const invalidVersions = [undefined, '1', '2', '3', 4, 0, 1.5, null];
 
     for (const ver of invalidVersions) {
       const payload: Record<string, unknown> = { rule: custom };
@@ -425,8 +427,8 @@ describe('v1 保存形式からの移行 (I196-S01〜S08)', () => {
     expect(polluted.localYakuSet).toBe('none');
   });
 
-  it('I196-S06: version が 3 や 0 のときは resetReason が version になる', () => {
-    for (const version of [3, 0]) {
+  it('I196-S06: version が 4 や 0 のときは resetReason が version になる', () => {
+    for (const version of [4, 0]) {
       const restored = restoreRule(
         JSON.stringify({ version, rule: createCustomRule() })
       );
@@ -435,14 +437,14 @@ describe('v1 保存形式からの移行 (I196-S01〜S08)', () => {
     }
   });
 
-  it('I196-S07: serializeRule の出力は version が 2 で旧5キーを含まない', () => {
+  it('I196-S07: serializeRule の出力は version が 3 で旧5キーを含まない', () => {
     const serialized = serializeRule(createCustomRule());
     const parsed = JSON.parse(serialized) as {
       version: number;
       rule: Record<string, unknown>;
     };
-    expect(parsed.version).toBe(2);
-    expect(RULE_STORAGE_VERSION).toBe(2);
+    expect(parsed.version).toBe(3);
+    expect(RULE_STORAGE_VERSION).toBe(3);
     for (const oldKey of [
       'kokushi13DoubleYakuman',
       'suankoTankiDoubleYakuman',
@@ -463,5 +465,101 @@ describe('v1 保存形式からの移行 (I196-S01〜S08)', () => {
     );
     expect(restored.rule.localYakuSet).toBe('none');
     expect(restored.issues.map(i => i.key)).toEqual(['localYakuSet']);
+  });
+});
+
+describe('v2 保存形式からの移行と版3の往復 (I198-S01〜S04)', () => {
+  const createV1Rule = (
+    overrides: Record<string, unknown> = {}
+  ): Record<string, unknown> => ({
+    red: 1,
+    honbaPoint: 200,
+    depositPoint: 1000,
+    ippatsu: true,
+    kuitan: true,
+    roundedMangan: false,
+    doubleWindFu: 4,
+    accumlatedYakuman: true,
+    multipleYakuman: true,
+    kokushi13DoubleYakuman: true,
+    suankoTankiDoubleYakuman: true,
+    daisushiDoubleYakuman: true,
+    pureChurenDoubleYakuman: true,
+    north: 'nukidora',
+    tsumoLoss: 'loss',
+    localYaku: false,
+    openRiichi: false,
+    ...overrides
+  });
+
+  const createV2Rule = (
+    overrides: Record<string, unknown> = {}
+  ): Record<string, unknown> => {
+    const { tenhoDoubleYakuman: _, ...rest } = createCustomRule();
+    return { ...rest, ...overrides };
+  };
+
+  it('I198-S01: v1 の保存値を読むと issues が空で tenhoDoubleYakuman が always になる', () => {
+    const raw = JSON.stringify({ version: 1, rule: createV1Rule() });
+    const restored = restoreRule(raw);
+    expect(restored.issues).toEqual([]);
+    expect(restored.reset).toBe(false);
+    expect(restored.rule.tenhoDoubleYakuman).toBe('always');
+  });
+
+  it('I198-S02: v1 に混入した tenhoDoubleYakuman は捨てられ既定値 always に移行される', () => {
+    const migrated = migrateV1Rule(
+      createV1Rule({ tenhoDoubleYakuman: 'by-winning-tile' })
+    );
+    expect('tenhoDoubleYakuman' in migrated).toBe(false);
+
+    const restored = restoreRule(
+      JSON.stringify({
+        version: 1,
+        rule: createV1Rule({ tenhoDoubleYakuman: 'by-winning-tile' })
+      })
+    );
+    expect(restored.issues).toEqual([]);
+    expect(restored.rule.tenhoDoubleYakuman).toBe('always');
+  });
+
+  it('I198-S03: v2 の保存値(tenhoDoubleYakuman なし)を読むと issues が空で always になり他項目は保持される', () => {
+    const v2 = createV2Rule();
+    const restored = restoreRule(JSON.stringify({ version: 2, rule: v2 }));
+    expect(restored.issues).toEqual([]);
+    expect(restored.reset).toBe(false);
+    expect(restored.resetReason).toBeNull();
+    expect(restored.rule.tenhoDoubleYakuman).toBe('always');
+    expect(restored.rule.red).toBe(2);
+    expect(restored.rule.doubleYakuman).toBe(false);
+    expect(restored.rule.localYakuSet).toBe('ichibangai');
+  });
+
+  it('I198-S04: migrateV2Rule は既存キーの上書きをせず、不正値なら validateRule の issue になる。v3 の往復も一致する', () => {
+    const withUndefined = migrateV2Rule({
+      ...createV2Rule(),
+      tenhoDoubleYakuman: undefined
+    });
+    expect('tenhoDoubleYakuman' in withUndefined).toBe(true);
+    expect(withUndefined.tenhoDoubleYakuman).toBeUndefined();
+
+    const restoredInvalid = restoreRule(
+      JSON.stringify({
+        version: 2,
+        rule: createV2Rule({ tenhoDoubleYakuman: 'invalid' })
+      })
+    );
+    expect(restoredInvalid.issues.map(i => i.key)).toEqual([
+      'tenhoDoubleYakuman'
+    ]);
+    expect(restoredInvalid.rule.tenhoDoubleYakuman).toBe('always');
+
+    const v3Rule: Rule = {
+      ...DEFAULT_RULE,
+      tenhoDoubleYakuman: 'by-winning-tile'
+    };
+    const roundTrip = restoreRule(serializeRule(v3Rule));
+    expect(roundTrip.issues).toEqual([]);
+    expect(compareRules(roundTrip.rule, v3Rule)).toBe(true);
   });
 });
