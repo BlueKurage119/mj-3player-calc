@@ -3,8 +3,7 @@ import {
   type NumberRuleItem,
   RULE_ITEMS,
   type RuleItem,
-  type SelectRuleItem,
-  type SwitchRuleKey
+  type SelectRuleItem
 } from '../../core/rule-items';
 import { type RuleStorage, saveRule } from '../../core/rule-storage';
 import type { ConnectedOption } from '../expressive/connected-logic';
@@ -126,23 +125,4 @@ export function currentChoiceLabel(item: SelectRuleItem, rule: Rule): string {
 /** ルール項目が無効表示かどうかを返す */
 export function isRuleItemDisabled(key: RuleItem['key'], rule: Rule): boolean {
   return key === 'tenhoDoubleYakuman' && !rule.doubleYakuman;
-}
-
-/** スイッチ項目の表示上の選択状態を返す(localYakuSet は ichibangai のときのみオン) */
-export function switchSelected(key: SwitchRuleKey, rule: Rule): boolean {
-  if (key === 'localYakuSet') {
-    return rule.localYakuSet === 'ichibangai';
-  }
-  return rule[key];
-}
-
-/** スイッチ操作のオン・オフを Rule の値へ変換する */
-export function switchRuleValue(
-  key: SwitchRuleKey,
-  checked: boolean
-): Rule[SwitchRuleKey] {
-  if (key === 'localYakuSet') {
-    return checked ? 'ichibangai' : 'none';
-  }
-  return checked;
 }

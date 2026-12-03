@@ -4,24 +4,25 @@ import type { Rule } from '../../core/rule';
 import type { SelectRuleItem } from '../../core/rule-items';
 import { SYMBOL_CHEVRON_RIGHT, SymbolIcon } from '../icons';
 import { Dialog, FocusRing, Radio, Ripple } from '../md';
-import { TSUMO_LOSS_DESCRIPTIONS } from './rule-help';
 import {
   choiceValue,
   currentChoiceLabel,
   resolveChoice
 } from './settings-logic';
 
-export interface TsumoLossRowProps {
+export interface ChoiceDialogRowProps {
   item: SelectRuleItem;
   rule: Rule;
-  onChange: (value: Rule['tsumoLoss']) => void;
+  descriptions: Readonly<Record<string, string>>;
+  onChange: (value: SelectRuleItem['options'][number]['value']) => void;
 }
 
-export function TsumoLossRow({
+export function ChoiceDialogRow({
   item,
   rule,
+  descriptions,
   onChange
-}: TsumoLossRowProps): React.JSX.Element {
+}: ChoiceDialogRowProps): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const groupName = useId();
   const current = choiceValue(item, rule);
@@ -29,7 +30,7 @@ export function TsumoLossRow({
   const select = (key: string) => {
     const value = resolveChoice(item, key);
     if (value !== undefined && key !== current) {
-      onChange(value as Rule['tsumoLoss']);
+      onChange(value);
     }
     setOpen(false);
   };
@@ -80,7 +81,7 @@ export function TsumoLossRow({
                     {opt.label}
                   </span>
                   <span id={descId} className="settings-dialog-option__desc">
-                    {TSUMO_LOSS_DESCRIPTIONS[opt.value as Rule['tsumoLoss']]}
+                    {descriptions[key]}
                   </span>
                 </span>
               </label>

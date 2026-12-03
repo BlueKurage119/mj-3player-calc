@@ -73,6 +73,7 @@ export const YAKU_LABELS: Record<NormalYaku['name'], string> = {
   uumensai: '五門斉', // R・I14
   hotei: '河底撈魚', // R・L
   sanrenko: '三連刻', // R・I14
+  sanpuko: '三風刻', // R・I197
   'sanshoku-dojun': '三色同順', // R・L
   'isshoku-sanjun': '一色三順', // R・I14
   'sanshoku-doko': '三色同刻', // L

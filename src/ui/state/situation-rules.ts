@@ -1,5 +1,5 @@
 import type { HandOptions } from '../../core/input';
-import { type Rule, usesIchibangaiYaku } from '../../core/rule';
+import { type Rule, usesLocalYaku } from '../../core/rule';
 import type { Table, Wind } from '../../core/table';
 
 export type RiichiBase = 'none' | 'riichi' | 'double-riichi';
@@ -59,8 +59,11 @@ export function isSituationKeyVisible(
   if (key === 'ippatsu') {
     return rule.ippatsu;
   }
-  if (key === 'tsubameGaeshi' || key === 'kanFuri') {
-    return usesIchibangaiYaku(rule);
+  if (key === 'tsubameGaeshi') {
+    return usesLocalYaku(rule, 'tsubame-gaeshi');
+  }
+  if (key === 'kanFuri') {
+    return usesLocalYaku(rule, 'kan-furi');
   }
   return true;
 }
@@ -83,7 +86,7 @@ export function tenhoLabel(table: Table, rule: Rule): string {
   if (table.seat === 'east') {
     return '天和';
   }
-  return usesIchibangaiYaku(rule) ? '地和/人和' : '地和';
+  return usesLocalYaku(rule, 'renho') ? '地和/人和' : '地和';
 }
 
 export function situationLabels(
@@ -165,8 +168,10 @@ export function normalizeHandOptions(
 
   const nextIppatsu =
     !rule.ippatsu || nextRiichi === 'none' ? false : opts.ippatsu;
-  const nextTsubame = !usesIchibangaiYaku(rule) ? false : opts.tsubameGaeshi;
-  const nextKanFuri = !usesIchibangaiYaku(rule) ? false : opts.kanFuri;
+  const nextTsubame = !usesLocalYaku(rule, 'tsubame-gaeshi')
+    ? false
+    : opts.tsubameGaeshi;
+  const nextKanFuri = !usesLocalYaku(rule, 'kan-furi') ? false : opts.kanFuri;
 
   if (
     nextRiichi === opts.riichi &&

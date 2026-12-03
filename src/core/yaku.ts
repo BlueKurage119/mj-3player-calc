@@ -42,6 +42,7 @@ export const yakuNames = [
   'shiiaru-raotai',
   'uumensai',
   'sanrenko',
+  'sanpuko',
   'isshoku-sanjun'
 ] as const;
 

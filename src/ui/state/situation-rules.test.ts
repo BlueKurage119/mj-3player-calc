@@ -154,7 +154,7 @@ describe('situation-rules (D5)', () => {
       } else {
         expect(tenhoLabel(table, defaultRule)).toBe('地和');
         expect(tenhoLabel(table, localYakuRule)).toBe('地和/人和');
-        expect(tenhoLabel(table, holojanRule)).toBe('地和');
+        expect(tenhoLabel(table, holojanRule)).toBe('地和/人和');
       }
     }
   });

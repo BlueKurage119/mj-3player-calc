@@ -91,9 +91,78 @@ export interface Rule {
   openRiichi: boolean;
 }
 
-/** 一番街セットの役判定を行うか */
-export const usesIchibangaiYaku = (rule: Pick<Rule, 'localYakuSet'>): boolean =>
-  rule.localYakuSet === 'ichibangai';
+/** ローカル役の役名(22種) */
+export type LocalYakuName =
+  | 'tsubame-gaeshi'
+  | 'kan-furi'
+  | 'toiputao'
+  | 'shiiaru-raotai'
+  | 'uumensai'
+  | 'sanrenko'
+  | 'sanpuko'
+  | 'isshoku-sanjun'
+  | 'renho'
+  | 'surenko'
+  | 'isshoku-yonjun'
+  | 'beni-kujaku'
+  | 'koitten'
+  | 'kokuiso'
+  | 'daisharin'
+  | 'daichikurin'
+  | 'ishino-ue'
+  | 'shisanputa'
+  | 'kinmonkyo'
+  | 'tohoku-shinkansen'
+  | 'junsei-ryuiso'
+  | 'daichisei';
+
+/** ローカル役セットごとの採用役一覧 (mahjong-rules.md §4.2) */
+export const LOCAL_YAKU_SET_MEMBERS: Readonly<
+  Record<Exclude<LocalYakuSet, 'none'>, readonly LocalYakuName[]>
+> = Object.freeze({
+  ichibangai: Object.freeze([
+    'tsubame-gaeshi',
+    'kan-furi',
+    'toiputao',
+    'shiiaru-raotai',
+    'uumensai',
+    'sanrenko',
+    'isshoku-sanjun',
+    'renho',
+    'surenko',
+    'isshoku-yonjun',
+    'beni-kujaku',
+    'koitten',
+    'kokuiso',
+    'daisharin',
+    'daichikurin',
+    'ishino-ue',
+    'shisanputa',
+    'kinmonkyo',
+    'tohoku-shinkansen',
+    'junsei-ryuiso',
+    'daichisei'
+  ] as const),
+  holojan: Object.freeze([
+    'sanrenko',
+    'sanpuko',
+    'isshoku-sanjun',
+    'isshoku-yonjun',
+    'surenko',
+    'renho',
+    'daisharin',
+    'daichikurin',
+    'shisanputa'
+  ] as const)
+});
+
+/** 指定したローカル役の判定を行うか */
+export const usesLocalYaku = (
+  rule: Pick<Rule, 'localYakuSet'>,
+  name: LocalYakuName
+): boolean =>
+  rule.localYakuSet !== 'none' &&
+  LOCAL_YAKU_SET_MEMBERS[rule.localYakuSet].includes(name);
 
 /** 親の天和で国士・九蓮・四暗刻を最大解釈するか */
 export const usesTenhoMaxInterpretation = (

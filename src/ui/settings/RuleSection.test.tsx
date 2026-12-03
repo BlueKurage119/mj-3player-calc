@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDefaultRule } from '../../core/rule';
+import { HOLOJAN_RULE } from '../../core/rule-preset';
 import { HelpTooltipScope } from './HelpTooltip';
 import { RuleSection } from './RuleSection';
 
@@ -37,25 +38,26 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
   });
   const defaultRule = createDefaultRule();
 
-  it('D6-RuleSection-basic-and-preset: 基本5項目とプリセット行の初期表示 (段位戦ルール・ボタンdisabled)', () => {
+  it('D6-RuleSection-basic-and-preset: 基本5項目とプリセット行の初期表示 (雀魂・一番街ルール・プリセットメニューボタン)', () => {
     const html = renderToStaticMarkup(
       <HelpTooltipScope>
         <RuleSection
           rule={defaultRule}
           initialOpen={false}
-          onResetToRanked={() => {}}
+          onApplyPreset={() => {}}
           onRuleValueChange={() => {}}
         />
       </HelpTooltipScope>
     );
 
-    // 理由: プリセット行に「段位戦ルール」が表示されることを検証するため
-    expect(html.includes('段位戦ルール')).toBe(true);
+    // 理由: プリセット行に「雀魂・一番街ルール」が表示されることを検証するため
+    expect(html.includes('雀魂・一番街ルール')).toBe(true);
 
-    // 理由: 「段位戦ルールに戻す」ボタンが disabled であることを検証するため
-    expect(
-      html.includes('disabled=""') && html.includes('段位戦ルールに戻す')
-    ).toBe(true);
+    // 理由: 右に aria-haspopup="menu" で文字「プリセット」のボタンがあり、旧「段位戦ルールに戻す」ボタンが無いことを検証するため
+    expect(/<button[^>]*aria-haspopup="menu"[^>]*>プリセット/.test(html)).toBe(
+      true
+    );
+    expect(html.includes('段位戦ルールに戻す')).toBe(false);
 
     // 理由: 基本5項目のラベルが含まれることを検証するため
     expect(html.includes('aria-label="赤ドラ"')).toBe(true);
@@ -68,27 +70,36 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
     expect(html.includes('settings-accordion__summary-subtext')).toBe(false);
   });
 
-  it('D6-RuleSection-custom-preset: ルール変更時にカスタム表示になり戻すボタンが有効になる', () => {
+  it('D6-RuleSection-custom-preset: ルール変更時にカスタム表示、HOLOJAN_RULE でホロじゃんルール表示になる', () => {
     const customRule = { ...defaultRule, kuitan: false };
-    const html = renderToStaticMarkup(
+    const htmlCustom = renderToStaticMarkup(
       <HelpTooltipScope>
         <RuleSection
           rule={customRule}
           initialOpen={false}
-          onResetToRanked={() => {}}
+          onApplyPreset={() => {}}
           onRuleValueChange={() => {}}
         />
       </HelpTooltipScope>
     );
 
-    // 理由: 「カスタム」が表示されることを検証するため
-    expect(html.includes('カスタム')).toBe(true);
+    // 理由: 「カスタム」が表示され、「段位戦ルールに戻す」ボタンが無いことを検証するため
+    expect(htmlCustom.includes('カスタム')).toBe(true);
+    expect(htmlCustom.includes('段位戦ルールに戻す')).toBe(false);
 
-    // 理由: 「段位戦ルールに戻す」ボタンが disabled でないことを検証するため
-    const resetBtnWithDisabled =
-      html.includes('disabled=""') &&
-      html.includes('settings-preset-row__reset-btn');
-    expect(resetBtnWithDisabled).toBe(false);
+    const htmlHolojan = renderToStaticMarkup(
+      <HelpTooltipScope>
+        <RuleSection
+          rule={HOLOJAN_RULE}
+          initialOpen={false}
+          onApplyPreset={() => {}}
+          onRuleValueChange={() => {}}
+        />
+      </HelpTooltipScope>
+    );
+
+    // 理由: HOLOJAN_RULE で「ホロじゃんルール」が表示されることを検証するため
+    expect(htmlHolojan.includes('ホロじゃんルール')).toBe(true);
   });
 
   it('D6-RuleSection-summary-subtext: 閉時の副テキストの出し分け (変更2件・5件)', () => {
@@ -103,7 +114,7 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
         <RuleSection
           rule={rule2}
           initialOpen={false}
-          onResetToRanked={() => {}}
+          onApplyPreset={() => {}}
           onRuleValueChange={() => {}}
         />
       </HelpTooltipScope>
@@ -125,7 +136,7 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
         <RuleSection
           rule={rule5}
           initialOpen={false}
-          onResetToRanked={() => {}}
+          onApplyPreset={() => {}}
           onRuleValueChange={() => {}}
         />
       </HelpTooltipScope>
@@ -134,13 +145,13 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
     expect(html5.includes('積み棒・供託・数え役満ほか2件')).toBe(true);
   });
 
-  it('D6-RuleSection-open-accordion: 開時にダブル役満スイッチ1項目が出力され旧4項目と子見出しが無く、helpが9項目のみ出力される', () => {
+  it('D6-RuleSection-open-accordion: 開時にダブル役満スイッチ1項目が出力され旧4項目と子見出しが無く、helpが8項目のみ出力される', () => {
     const html = renderToStaticMarkup(
       <HelpTooltipScope>
         <RuleSection
           rule={defaultRule}
           initialOpen={true}
-          onResetToRanked={() => {}}
+          onApplyPreset={() => {}}
           onRuleValueChange={() => {}}
         />
       </HelpTooltipScope>
@@ -165,18 +176,20 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
       ).toBe(false);
     }
 
-    // 理由: ローカル役がスイッチとして存在し、3値ボタン群が出ないことを検証するため
-    expect(html.includes('aria-label="ローカル役"')).toBe(true);
-    expect(html.includes('aria-label="ローカル役" role="radiogroup"')).toBe(
-      false
-    );
+    // 理由: ローカル役が aria-haspopup="dialog" のダイアログ行で現在値「なし」であり、スイッチでは出ないことを検証するため
+    expect(/<md-switch[^>]*aria-label="ローカル役"/.test(html)).toBe(false);
+    expect(
+      /<button[^>]*aria-haspopup="dialog"[^>]*>[\s\S]*?<span class="settings-row__label">ローカル役<\/span>[\s\S]*?<span>なし<\/span>/.test(
+        html
+      )
+    ).toBe(true);
 
-    // 理由: help ツールチップが仕様の10項目 (赤ドラ・北の扱い・積み棒・供託・切り上げ満貫・役満の複合・ダブル役満・天和時のダブル役満・オープン立直・ローカル役) のみ出力されることを検証するため
+    // 理由: help ツールチップが仕様の9項目 (赤ドラ・北の扱い・積み棒・供託・切り上げ満貫・役満の複合・ダブル役満・天和時のダブル役満・オープン立直) のみ出力されることを検証するため
     const helpMatches = html.match(/id="help-[^"]+"/g) ?? [];
-    expect(helpMatches).toHaveLength(10);
+    expect(helpMatches).toHaveLength(9);
     expect(html.includes('id="help-tsumoLoss"')).toBe(false);
+    expect(html.includes('id="help-localYakuSet"')).toBe(false);
     expect(html.includes('id="help-north"')).toBe(true);
-    expect(html.includes('id="help-localYakuSet"')).toBe(true);
     expect(html.includes('id="help-openRiichi"')).toBe(true);
     expect(html.includes('id="help-roundedMangan"')).toBe(true);
     expect(html.includes('id="help-multipleYakuman"')).toBe(true);
@@ -190,61 +203,42 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
     expect(html.includes('id="help-doubleWindFu"')).toBe(false);
   });
 
-  it('I196-RuleSection-localYakuSet-switch: ローカル役スイッチをオンにすると ichibangai、オフで none になる', () => {
+  it('I197-RuleSection-localYakuSet-dialog: ローカル役ダイアログでホロじゃんを選ぶと localYakuSet が holojan になる', () => {
     const onRuleValueChange = vi.fn();
-    const { container, rerender } = render(
+    const { container } = render(
       <HelpTooltipScope>
         <RuleSection
           rule={defaultRule}
           initialOpen={true}
-          onResetToRanked={() => {}}
+          onApplyPreset={() => {}}
           onRuleValueChange={onRuleValueChange}
         />
       </HelpTooltipScope>
     );
 
-    const switchEl = container.querySelector(
-      'md-switch[aria-label="ローカル役"]'
-    ) as (HTMLElement & { selected: boolean }) | null;
-    expect(switchEl).not.toBeNull();
-    if (!switchEl) return;
+    const radios = [
+      ...container.querySelectorAll(
+        'div[role="radiogroup"][aria-label="ローカル役"] md-radio'
+      )
+    ] as (HTMLElement & { checked: boolean; value: string })[];
+    expect(radios).toHaveLength(3);
 
-    expect(switchEl.selected).toBe(false);
+    const holojanRadio = radios.find(r => r.value === 'holojan');
+    expect(holojanRadio).toBeDefined();
+    if (!holojanRadio) return;
 
-    // スイッチをオンにして change イベントを発火
-    switchEl.selected = true;
-    switchEl.dispatchEvent(new Event('change'));
-    expect(onRuleValueChange).toHaveBeenCalledWith(
-      'localYakuSet',
-      'ichibangai'
-    );
-
-    // ichibangai 状態で再描画し、オフにして change イベントを発火
-    onRuleValueChange.mockClear();
-    rerender(
-      <HelpTooltipScope>
-        <RuleSection
-          rule={{ ...defaultRule, localYakuSet: 'ichibangai' }}
-          initialOpen={true}
-          onResetToRanked={() => {}}
-          onRuleValueChange={onRuleValueChange}
-        />
-      </HelpTooltipScope>
-    );
-    expect(switchEl.selected).toBe(true);
-
-    switchEl.selected = false;
-    switchEl.dispatchEvent(new Event('change'));
-    expect(onRuleValueChange).toHaveBeenCalledWith('localYakuSet', 'none');
+    holojanRadio.checked = true;
+    holojanRadio.dispatchEvent(new Event('change'));
+    expect(onRuleValueChange).toHaveBeenCalledWith('localYakuSet', 'holojan');
   });
 
-  it('D6-RuleSection-choice-buttons: 赤ドラ・北の扱い・連風牌の雀頭はボタン群、ツモ損は現在値つきのダイアログ行で出力される', () => {
+  it('D6-RuleSection-choice-buttons: 赤ドラ・北の扱い・連風牌の雀頭はボタン群、ツモ損・ローカル役は現在値つきのダイアログ行で出力される', () => {
     const html = renderToStaticMarkup(
       <HelpTooltipScope>
         <RuleSection
           rule={{ ...defaultRule, tsumoLoss: 'north-split' }}
           initialOpen={true}
-          onResetToRanked={() => {}}
+          onApplyPreset={() => {}}
           onRuleValueChange={() => {}}
         />
       </HelpTooltipScope>
@@ -261,14 +255,17 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
     expect(html.includes('>抜きドラ<')).toBe(true);
     expect(html.includes('>4符<')).toBe(true);
 
-    // 理由: ツモ損は行全体のボタンで、現在値と aria-haspopup="dialog" を持つことを検証するため
+    // 理由: ツモ損・ローカル役は行全体のボタンで、現在値と aria-haspopup="dialog" を持つことを検証するため
     expect(html.includes('aria-haspopup="dialog"')).toBe(true);
     expect(html.includes('settings-row__value"><span>北家分折半</span>')).toBe(
       true
     );
-    // 理由: ツモ損のラジオ群 (ダイアログ内) が説明つきで3選択肢出力されることを検証するため
+    // 理由: ツモ損(3)・ローカル役(3)のラジオ群 (ダイアログ内) が説明つきで計6選択肢出力されることを検証するため
     expect(html.includes('role="radiogroup" aria-label="ツモ損"')).toBe(true);
-    expect(html.match(/<md-radio /g) ?? []).toHaveLength(3);
+    expect(html.includes('role="radiogroup" aria-label="ローカル役"')).toBe(
+      true
+    );
+    expect(html.match(/<md-radio /g) ?? []).toHaveLength(6);
     expect(
       html.includes('北家の負担額を、ツモられた2人で折半して上乗せする')
     ).toBe(true);
@@ -281,7 +278,7 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
           <RuleSection
             rule={defaultRule}
             initialOpen={initialOpen}
-            onResetToRanked={() => {}}
+            onApplyPreset={() => {}}
             onRuleValueChange={() => {}}
           />
         </HelpTooltipScope>
@@ -319,7 +316,7 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
             tenhoDoubleYakuman: 'by-winning-tile'
           }}
           initialOpen={true}
-          onResetToRanked={() => {}}
+          onApplyPreset={() => {}}
           onRuleValueChange={onRuleValueChange}
         />
       </HelpTooltipScope>
@@ -371,7 +368,7 @@ describe('D6-RuleSection (§4.1〜§4.3)', () => {
             tenhoDoubleYakuman: 'by-winning-tile'
           }}
           initialOpen={true}
-          onResetToRanked={() => {}}
+          onApplyPreset={() => {}}
           onRuleValueChange={onRuleValueChange}
         />
       </HelpTooltipScope>

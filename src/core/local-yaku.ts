@@ -1,5 +1,5 @@
 import type { HandOptions, Input, Meld } from './input';
-import { type Rule, redCountOf, usesIchibangaiYaku } from './rule';
+import { type Rule, redCountOf, usesLocalYaku } from './rule';
 import type { Table } from './table';
 import {
   type Tile,
@@ -139,7 +139,7 @@ const isIshinoUe = (options: HandOptions): boolean => {
 export const judgeMentsuLocalYaku = (
   ctx: MentsuLocalYakuContext
 ): MentsuLocalYakuResult => {
-  if (!usesIchibangaiYaku(ctx.rule)) {
+  if (ctx.rule.localYakuSet === 'none') {
     return {
       yakuman: [],
       yaku: [],
@@ -153,8 +153,16 @@ export const judgeMentsuLocalYaku = (
   let removeIipeko = false;
   let removeRyuiso = false;
 
-  const { allMentsu, head, allTiles, allTilesCounts, melds, menzen, options } =
-    ctx;
+  const {
+    allMentsu,
+    head,
+    allTiles,
+    allTilesCounts,
+    melds,
+    menzen,
+    options,
+    rule
+  } = ctx;
 
   const kotsuList = allMentsu.filter(m => m.type === 'kotsu');
   const shuntsuList = allMentsu.filter(m => m.type === 'shuntsu');
@@ -162,7 +170,7 @@ export const judgeMentsuLocalYaku = (
   // ---- 役満 ----
 
   // 四連刻: 同色で数字の連続する4刻子
-  if (kotsuList.length === 4) {
+  if (usesLocalYaku(rule, 'surenko') && kotsuList.length === 4) {
     const tiles = kotsuList.map(m => countsIndexToTile(m.tile));
     const firstType = tiles[0]?.type;
     if (
@@ -189,7 +197,7 @@ export const judgeMentsuLocalYaku = (
   }
 
   // 一色四順: 同色同数の順子4組
-  if (shuntsuList.length === 4) {
+  if (usesLocalYaku(rule, 'isshoku-yonjun') && shuntsuList.length === 4) {
     const firstTile = shuntsuList[0]?.tile;
     if (shuntsuList.every(m => m.tile === firstTile)) {
       yakuman.push({
@@ -202,6 +210,7 @@ export const judgeMentsuLocalYaku = (
 
   // 紅孔雀: 全牌が 1579s (赤5s含む) と 中 のみ
   if (
+    usesLocalYaku(rule, 'beni-kujaku') &&
     allTiles.every(
       t =>
         (t.type === 's' &&
@@ -221,6 +230,7 @@ export const judgeMentsuLocalYaku = (
     t.type === 's' &&
     (t.n === 2 || t.n === 3 || t.n === 4 || t.n === 6 || t.n === 8);
   if (
+    usesLocalYaku(rule, 'koitten') &&
     allTiles.every(t => isGreenOnlyTile(t) || (t.type === 'z' && t.n === 7)) &&
     allTiles.some(t => t.type === 'z' && t.n === 7)
   ) {
@@ -232,7 +242,7 @@ export const judgeMentsuLocalYaku = (
   }
 
   // 黒一色: 全牌が 248p と 東南西北 のみ
-  if (isKokuiso(allTiles)) {
+  if (usesLocalYaku(rule, 'kokuiso') && isKokuiso(allTiles)) {
     yakuman.push({
       yakuman: { type: 'yakuman', name: 'kokuiso', point: 1 },
       ron: true,
@@ -241,7 +251,7 @@ export const judgeMentsuLocalYaku = (
   }
 
   // 大車輪: 全牌が 2〜8p 各2枚
-  if (isDaisharin(allTilesCounts)) {
+  if (usesLocalYaku(rule, 'daisharin') && isDaisharin(allTilesCounts)) {
     yakuman.push({
       yakuman: { type: 'yakuman', name: 'daisharin', point: 1 },
       ron: true,
@@ -250,7 +260,7 @@ export const judgeMentsuLocalYaku = (
   }
 
   // 大竹林: 全牌が 2〜8s 各2枚
-  if (isDaichikurin(allTilesCounts)) {
+  if (usesLocalYaku(rule, 'daichikurin') && isDaichikurin(allTilesCounts)) {
     yakuman.push({
       yakuman: { type: 'yakuman', name: 'daichikurin', point: 1 },
       ron: true,
@@ -259,7 +269,7 @@ export const judgeMentsuLocalYaku = (
   }
 
   // 石の上にも三年: ダブル立直かつ海底/河底 (門前)
-  if (menzen && isIshinoUe(options)) {
+  if (usesLocalYaku(rule, 'ishino-ue') && menzen && isIshinoUe(options)) {
     yakuman.push({
       yakuman: { type: 'yakuman', name: 'ishino-ue', point: 1 },
       ron: true,
@@ -268,7 +278,7 @@ export const judgeMentsuLocalYaku = (
   }
 
   // 金門橋: 門前で、同色の順子 123・345・567・789 と任意の雀頭
-  if (menzen && shuntsuList.length === 4) {
+  if (usesLocalYaku(rule, 'kinmonkyo') && menzen && shuntsuList.length === 4) {
     const tiles = shuntsuList.map(m => countsIndexToTile(m.tile));
     const firstType = tiles[0]?.type;
     if (
@@ -297,7 +307,12 @@ export const judgeMentsuLocalYaku = (
   }
 
   // 東北新幹線: 門前で、東と北の一方が刻子(暗槓含む)・他方が雀頭、残り3面子が同色の 123・456・789
-  if (menzen && shuntsuList.length === 3 && kotsuList.length === 1) {
+  if (
+    usesLocalYaku(rule, 'tohoku-shinkansen') &&
+    menzen &&
+    shuntsuList.length === 3 &&
+    kotsuList.length === 1
+  ) {
     const headTile = countsIndexToTile(head);
     // biome-ignore lint/style/noNonNullAssertion: kotsuList has 1 item
     const kotsuTile = countsIndexToTile(kotsuList[0]!.tile);
@@ -340,13 +355,13 @@ export const judgeMentsuLocalYaku = (
   }
 
   // 純正緑一色: 緑一色の条件を満たし、發を含まない (全牌が 23468s のみ)
-  if (allTiles.every(isGreenOnlyTile)) {
+  if (usesLocalYaku(rule, 'junsei-ryuiso') && allTiles.every(isGreenOnlyTile)) {
     removeRyuiso = true;
     yakuman.push({
       yakuman: {
         type: 'yakuman',
         name: 'junsei-ryuiso',
-        point: ctx.rule.doubleYakuman ? 2 : 1
+        point: rule.doubleYakuman ? 2 : 1
       },
       ron: true,
       tsumo: true
@@ -356,7 +371,7 @@ export const judgeMentsuLocalYaku = (
   // ---- 通常役 ----
 
   // 燕返し: 他家の立直宣言牌でロン
-  if (options.tsubameGaeshi) {
+  if (usesLocalYaku(rule, 'tsubame-gaeshi') && options.tsubameGaeshi) {
     yaku.push({
       yaku: { type: 'yaku', name: 'tsubame-gaeshi', han: 1 },
       ron: true,
@@ -365,7 +380,7 @@ export const judgeMentsuLocalYaku = (
   }
 
   // 槓振り: 他家の槓・北抜き直後の打牌でロン
-  if (options.kanFuri) {
+  if (usesLocalYaku(rule, 'kan-furi') && options.kanFuri) {
     yaku.push({
       yaku: { type: 'yaku', name: 'kan-furi', han: 1 },
       ron: true,
@@ -374,7 +389,7 @@ export const judgeMentsuLocalYaku = (
   }
 
   // 推不倒: 全牌が 1234589p・245689s・白 のみ
-  if (allTiles.every(isToiputaoTile)) {
+  if (usesLocalYaku(rule, 'toiputao') && allTiles.every(isToiputaoTile)) {
     yaku.push({
       yaku: { type: 'yaku', name: 'toiputao', han: 1 },
       ron: true,
@@ -383,7 +398,11 @@ export const judgeMentsuLocalYaku = (
   }
 
   // 十二落抬: 副露4つかつ暗槓なし (裸単騎)
-  if (melds.length === 4 && melds.every(m => !(m.type === 'kan' && m.closed))) {
+  if (
+    usesLocalYaku(rule, 'shiiaru-raotai') &&
+    melds.length === 4 &&
+    melds.every(m => !(m.type === 'kan' && m.closed))
+  ) {
     yaku.push({
       yaku: { type: 'yaku', name: 'shiiaru-raotai', han: 1 },
       ron: true,
@@ -392,7 +411,7 @@ export const judgeMentsuLocalYaku = (
   }
 
   // 五門斉: 萬子・筒子・索子・風牌・三元牌がすべてある
-  if (isUumensai(allTiles)) {
+  if (usesLocalYaku(rule, 'uumensai') && isUumensai(allTiles)) {
     yaku.push({
       yaku: { type: 'yaku', name: 'uumensai', han: 2 },
       ron: true,
@@ -401,7 +420,7 @@ export const judgeMentsuLocalYaku = (
   }
 
   // 三連刻: 同色で数の連続する刻子3つ
-  if (kotsuList.length >= 3) {
+  if (usesLocalYaku(rule, 'sanrenko') && kotsuList.length >= 3) {
     const kotsuTiles = kotsuList.map(m => countsIndexToTile(m.tile));
     for (const suit of ['p', 's'] as const) {
       const nums = kotsuTiles
@@ -427,8 +446,28 @@ export const judgeMentsuLocalYaku = (
     }
   }
 
+  // 三風刻: 風牌3種以上の刻子(槓子を含む)。抜き北は allMentsu に含まれないため数えない
+  if (usesLocalYaku(rule, 'sanpuko') && kotsuList.length >= 3) {
+    const windKotsuCount = new Set(
+      kotsuList
+        .filter(
+          m =>
+            m.tile >= tileCountsFirstIndex.z &&
+            m.tile <= tileCountsFirstIndex.z + 3
+        )
+        .map(m => m.tile)
+    ).size;
+    if (windKotsuCount >= 3) {
+      yaku.push({
+        yaku: { type: 'yaku', name: 'sanpuko', han: 2 },
+        ron: true,
+        tsumo: true
+      });
+    }
+  }
+
   // 一色三順: 同色同数の順子3組 (門前3飜・副露2飜)
-  if (shuntsuList.length >= 3) {
+  if (usesLocalYaku(rule, 'isshoku-sanjun') && shuntsuList.length >= 3) {
     const countsMap = new Map<TileCountsIndex, number>();
     for (const m of shuntsuList) {
       countsMap.set(m.tile, (countsMap.get(m.tile) ?? 0) + 1);
@@ -475,7 +514,7 @@ export const judgeChitoitsuLocalYaku = (
   yaku: { yaku: NormalYaku; ron: boolean; tsumo: boolean }[];
   removeTsuiso: boolean;
 } => {
-  if (!usesIchibangaiYaku(rule)) {
+  if (rule.localYakuSet === 'none') {
     return { yakuman: [], yaku: [], removeTsuiso: false };
   }
 
@@ -490,7 +529,7 @@ export const judgeChitoitsuLocalYaku = (
       .every(c => c === 2) &&
     counts.slice(0, tileCountsFirstIndex.z).every(c => c === 0);
 
-  if (isDaichisei) {
+  if (usesLocalYaku(rule, 'daichisei') && isDaichisei) {
     removeTsuiso = true;
     yakuman.push({
       type: 'yakuman',
@@ -500,27 +539,27 @@ export const judgeChitoitsuLocalYaku = (
   }
 
   // 黒一色
-  if (isKokuiso(allTiles)) {
+  if (usesLocalYaku(rule, 'kokuiso') && isKokuiso(allTiles)) {
     yakuman.push({ type: 'yakuman', name: 'kokuiso', point: 1 });
   }
 
   // 大車輪
-  if (isDaisharin(counts)) {
+  if (usesLocalYaku(rule, 'daisharin') && isDaisharin(counts)) {
     yakuman.push({ type: 'yakuman', name: 'daisharin', point: 1 });
   }
 
   // 大竹林
-  if (isDaichikurin(counts)) {
+  if (usesLocalYaku(rule, 'daichikurin') && isDaichikurin(counts)) {
     yakuman.push({ type: 'yakuman', name: 'daichikurin', point: 1 });
   }
 
   // 石の上にも三年 (七対子は常に門前)
-  if (isIshinoUe(options)) {
+  if (usesLocalYaku(rule, 'ishino-ue') && isIshinoUe(options)) {
     yakuman.push({ type: 'yakuman', name: 'ishino-ue', point: 1 });
   }
 
   // ---- 通常役 ----
-  if (options.tsubameGaeshi) {
+  if (usesLocalYaku(rule, 'tsubame-gaeshi') && options.tsubameGaeshi) {
     yaku.push({
       yaku: { type: 'yaku', name: 'tsubame-gaeshi', han: 1 },
       ron: true,
@@ -528,7 +567,7 @@ export const judgeChitoitsuLocalYaku = (
     });
   }
 
-  if (options.kanFuri) {
+  if (usesLocalYaku(rule, 'kan-furi') && options.kanFuri) {
     yaku.push({
       yaku: { type: 'yaku', name: 'kan-furi', han: 1 },
       ron: true,
@@ -536,7 +575,7 @@ export const judgeChitoitsuLocalYaku = (
     });
   }
 
-  if (allTiles.every(isToiputaoTile)) {
+  if (usesLocalYaku(rule, 'toiputao') && allTiles.every(isToiputaoTile)) {
     yaku.push({
       yaku: { type: 'yaku', name: 'toiputao', han: 1 },
       ron: true,
@@ -544,7 +583,7 @@ export const judgeChitoitsuLocalYaku = (
     });
   }
 
-  if (isUumensai(allTiles)) {
+  if (usesLocalYaku(rule, 'uumensai') && isUumensai(allTiles)) {
     yaku.push({
       yaku: { type: 'yaku', name: 'uumensai', han: 2 },
       ron: true,
@@ -566,7 +605,7 @@ export const judgeKokushiLocalYaku = (
   options: HandOptions,
   rule: Rule
 ): { yakuman: Yakuman[] } => {
-  if (!usesIchibangaiYaku(rule)) {
+  if (!usesLocalYaku(rule, 'ishino-ue')) {
     return { yakuman: [] };
   }
 
@@ -654,7 +693,7 @@ export const generateShisanputaHora = (
   yaku: Yakuman[];
 }[] => {
   if (
-    !usesIchibangaiYaku(rule) ||
+    !usesLocalYaku(rule, 'shisanputa') ||
     !options.tenho ||
     hand.length !== 13 ||
     countKokushiShanten(tilesToCounts(hand)) === 0
@@ -756,7 +795,11 @@ export const shisanputaNotice = (
   options: HandOptions,
   rule: Rule
 ): ShisanputaNotice => {
-  if (!usesIchibangaiYaku(rule) || options.tenho || input.melds.length > 0) {
+  if (
+    !usesLocalYaku(rule, 'shisanputa') ||
+    options.tenho ||
+    input.melds.length > 0
+  ) {
     return null;
   }
 

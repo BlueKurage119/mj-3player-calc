@@ -15,17 +15,17 @@ const RULE_ITEM_MAP = new Map(RULE_ITEMS.map(item => [item.key, item]));
 export interface RuleSectionProps {
   rule?: Rule;
   initialOpen?: boolean;
-  onResetToRanked?: (defaultRule: Rule) => void;
+  onApplyPreset?: (rule: Rule) => void;
   onRuleValueChange?: <K extends keyof Rule>(key: K, value: Rule[K]) => void;
 }
 
 export function RuleSection(props: RuleSectionProps): React.JSX.Element {
-  if (props.rule && props.onResetToRanked && props.onRuleValueChange) {
+  if (props.rule && props.onApplyPreset && props.onRuleValueChange) {
     return (
       <RuleSectionView
         rule={props.rule}
         initialOpen={props.initialOpen}
-        onResetToRanked={props.onResetToRanked}
+        onApplyPreset={props.onApplyPreset}
         onRuleValueChange={props.onRuleValueChange}
       />
     );
@@ -39,7 +39,7 @@ function RuleSectionConnected(props: RuleSectionProps): React.JSX.Element {
     <RuleSectionView
       rule={props.rule ?? settings.rule}
       initialOpen={props.initialOpen}
-      onResetToRanked={props.onResetToRanked ?? settings.setRule}
+      onApplyPreset={props.onApplyPreset ?? settings.setRule}
       onRuleValueChange={props.onRuleValueChange ?? settings.setRuleValue}
     />
   );
@@ -48,14 +48,14 @@ function RuleSectionConnected(props: RuleSectionProps): React.JSX.Element {
 interface RuleSectionViewProps {
   rule: Rule;
   initialOpen?: boolean | undefined;
-  onResetToRanked: (defaultRule: Rule) => void;
+  onApplyPreset: (rule: Rule) => void;
   onRuleValueChange: <K extends keyof Rule>(key: K, value: Rule[K]) => void;
 }
 
 function RuleSectionView({
   rule,
   initialOpen = false,
-  onResetToRanked,
+  onApplyPreset,
   onRuleValueChange
 }: RuleSectionViewProps): React.JSX.Element {
   const [open, setOpen] = useState(initialOpen);
@@ -70,7 +70,7 @@ function RuleSectionView({
       <h2 className="settings-section__title">ルール</h2>
 
       {/* プリセット行 */}
-      <PresetRow rule={rule} onResetToRanked={onResetToRanked} />
+      <PresetRow rule={rule} onApplyPreset={onApplyPreset} />
 
       {/* 基本5項目 */}
       <div className="settings-rules-group">

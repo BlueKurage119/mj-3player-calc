@@ -427,6 +427,16 @@ describe('v1 保存形式からの移行 (I196-S01〜S08)', () => {
     expect(polluted.localYakuSet).toBe('none');
   });
 
+  it('I197-S01: 保存済みの localYakuSet: holojan が v3 のまま検証を通って復元され、版は 3 のままである', () => {
+    // 理由: #197 は Rule のキーを増やさない(holojan は #196 で型にある)ため版を上げない方針の確認
+    expect(RULE_STORAGE_VERSION).toBe(3);
+    const holojan: Rule = { ...createCustomRule(), localYakuSet: 'holojan' };
+    const restored = restoreRule(JSON.stringify({ version: 3, rule: holojan }));
+    expect(restored.reset).toBe(false);
+    expect(restored.issues).toEqual([]);
+    expect(restored.rule).toEqual(holojan);
+  });
+
   it('I196-S06: version が 4 や 0 のときは resetReason が version になる', () => {
     for (const version of [4, 0]) {
       const restored = restoreRule(
