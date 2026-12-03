@@ -77,7 +77,7 @@
 }
 
 .settings-preset-menu md-menu-item {
-  --md-menu-item-one-line-container-height: 2rem;
+  --md-menu-item-one-line-container-height: 2.5rem;
   --md-menu-item-top-space: 4px;
   --md-menu-item-bottom-space: 4px;
 }
@@ -120,12 +120,8 @@
 }
 
 .settings-preset-delete__list > .settings-dialog-option {
-  min-height: 2rem;
+  min-height: 2.5rem;
   padding: 0;
-}
-
-.settings-preset-delete__list md-checkbox {
-  --md-checkbox-state-layer-size: 32px;
 }
 
 .settings-preset-delete__confirm {

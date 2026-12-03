@@ -3,7 +3,7 @@
 - 対象 Issue: #113(v2.1)
 - 基準: `main` da28ce8(#196〜#198 マージ済み)
 - 作業ブランチ: `claude/issue-113-user-presets-77ec3c`
-- 状態: 第8版(UI監修 2026-12-03 オーナー指示を反映。削除用ダイアログの行とプリセットメニューの項目を詰める特例と、「削除する」を左に置く赤字の text ボタンにする。設計承認待ち)
+- 状態: 第9版(UI監修2回目 2026-12-03 オーナー判断を反映。特例の高さを 32dp から 40dp(2.5rem)に改める。第8版: 削除用ダイアログの行とプリセットメニューの項目を詰める特例と、「削除する」を左に置く赤字の text ボタンにする。設計承認待ち)
 - 第7版: 第6版へのレビュー13件の真偽判定結果を反映(ダイアログの開閉規則・削除用ダイアログの行間隔・テスト方針・バンドル混入時の扱い)
 - 設計担当モデル: Claude Opus 5.5(`claude-opus-5-5`)
 
@@ -54,6 +54,7 @@
 - Q10: 移行で保存済みのルールの値を書き換えない(旧ホロじゃんを適用していた利用者は「カスタム」表示になる)。
 - 追加依頼(1)(第2版〜第4版): 削除ボタンの左にセーフゾーン(8dp)を設ける。第4版では、削除ボタンのタップ領域を 48dp 未満(最低 40dp)としてよい例外も加えた。**第5版で方式B に切り替えたため、セーフゾーンと例外はどちらも外した**(オーナー判断 2026-12-03。§5.4)。
 - UI監修(第8版。2026-12-03 オーナー指示): (1)「間隔が広すぎます。幅が取れるので、高さは特例対象にしてください」→ 削除用ダイアログの行の高さ・タップ領域の高さは 48dp を下回ってよく、行間隔も 8dp を下回ってよい(06号・requirements §4 の原則の特例)。詰めるのは削除用ダイアログの行と、プリセットメニューの項目(`.settings-preset-menu` に限る。共用 `Menu.tsx`・他のメニューは変えない。統括判断の追加)。(2)「ダイアログの削除するは赤字にし、左に持ってきてください。文字だけでいいです」→ 「削除する」を error 色の text ボタンにして「キャンセル」の左に置く。
+- UI監修2回目(第9版。2026-12-03 オーナー判断): 削除用ダイアログの行とプリセットメニューの項目の高さを 32px(2rem)から **40px(40dp・2.5rem)** に改める。行間は 0 のまま。チェックボックスの state layer は実物の既定(40px)が行高と一致するため、上書きをやめる。
 - 方式B(2026-12-03 オーナー判断): メニュー末尾の「プリセットを削除…」から削除用ダイアログを開く。メニューの行は押すと適用されるだけ。第6版のオーナー新指示(2026-12-03)で、ダイアログはチェックボックス付きの一覧と「削除する」「キャンセル」だけにした(複数を一度に削除できる。0 件選択では押せない。このダイアログが削除の確認を兼ねる)。
 - 追加依頼(2): `HOLOJAN_RULE.localYakuSet` を `'none'` にする(オーナー判断 2026-12-03)(§6A)。
 
@@ -231,15 +232,16 @@ line-height: var(--md-sys-typescale-body-large-line-height); /* 24px。A17 の 1
 ```
 
 - `max-width` を `md-menu` のホストに当てると、`.menu{max-width:inherit}` で面に引き継がれる。
-- **項目の高さの特例(第8版。統括判断 2026-12-03)**: 削除用ダイアログの行と同程度に詰める。理由は削除用ダイアログと同じ(横幅が十分あり、適用は押し誤っても別プリセットを選び直せば戻せる)。範囲は `.settings-preset-menu` の子孫に限り、共用の `Menu.tsx`・ヘッダーメニュー等の他のメニューは変えない。プリセット項目・「現在のルールを保存…」・「プリセットを削除…」はすべて同じ高さ(32px)にそろえる。区切り(`<Divider />`)は項目ではないので既定のまま。次を `settings.css` に足す(トークンは `menu-item-styles.css` の実物で確認。既定 container 56px・top/bottom 12px)。
+- **項目の高さの特例(第8版。統括判断 2026-12-03)**: 削除用ダイアログの行と同程度に詰める。理由は削除用ダイアログと同じ(横幅が十分あり、適用は押し誤っても別プリセットを選び直せば戻せる)。範囲は `.settings-preset-menu` の子孫に限り、共用の `Menu.tsx`・ヘッダーメニュー等の他のメニューは変えない。プリセット項目・「現在のルールを保存…」・「プリセットを削除…」はすべて同じ高さ(40px。第9版)にそろえる。区切り(`<Divider />`)は項目ではないので既定のまま。次を `settings.css` に足す(トークンは `menu-item-styles.css` の実物で確認。既定 container 56px・top/bottom 12px)。
 
   ```css
   .settings-preset-menu md-menu-item {
-    --md-menu-item-one-line-container-height: 2rem;   /* 32px */
+    --md-menu-item-one-line-container-height: 2.5rem;   /* 40px(第9版) */
     --md-menu-item-top-space: 4px;
     --md-menu-item-bottom-space: 4px;
   }
   ```
+  - 総高の根拠(実物確認 第9版): `menu-item-styles.css` の項目は `box-sizing:border-box` で `min-height:var(--md-menu-item-one-line-container-height)`・`padding-top/bottom` が top/bottom-space。内容は headline 1 行(24px)なので 4+24+4=32px < 40px となり、総高は min-height の 40px で決まる。top/bottom-space を既定の 12px のままにすると 12+24+12=48px となり 40px に縮まないため、4px の上書きは必要(8px でもちょうど 40px だが、第8版の値を維持する)。
 - 1 行省略(headline)と面の `max-width` は変えない。最大 14 項目(組み込み 2・利用者 10・保存・削除)で、面が画面内に収まるか、収まらなければ面の中でスクロールして最後の項目まで届くこと(A16)。
 - A17 で、`[slot='headline']` の要素の `scrollWidth > clientWidth` と、面(`menu.getBoundingClientRect()`。`menu.js:518-523` が面の矩形を返す)が画面内にあることを確かめる。
 
@@ -323,11 +325,8 @@ export interface DeletePresetDialogProps {
   ```css
   .settings-preset-delete__list { gap: 0; }   /* 第8版: 行間 0(特例) */
   .settings-preset-delete__list > .settings-dialog-option {
-    min-height: 2rem;   /* 行高 約32px(特例) */
+    min-height: 2.5rem;   /* 行高 40px(特例。第9版) */
     padding: 0;
-  }
-  .settings-preset-delete__list md-checkbox {
-    --md-checkbox-state-layer-size: 32px;   /* 既定 40px。行高に合わせる */
   }
   .settings-preset-delete__name {
     flex: 1 1 auto;
@@ -340,10 +339,11 @@ export interface DeletePresetDialogProps {
 
 **タップ領域**
 
-- 行全体(`<label>`)が 1 つのターゲット。第8版で特例とし(オーナー判断 2026-12-03)、**高さ 32px(最低 32dp)・行間 0**・幅は行全体(ダイアログ内幅いっぱい)。
+- 行全体(`<label>`)が 1 つのターゲット。第8版で特例とし(オーナー判断 2026-12-03)、**高さ 40px(40dp。第9版)・行間 0**・幅は行全体(ダイアログ内幅いっぱい)。
 - 上書きは削除用ダイアログ専用の `.settings-preset-delete__list` の子孫セレクタで行う。共有の `.settings-dialog-option`(`ChoiceDialogRow` の Radio でも使う)そのものは変えない。既存の `ChoiceDialogRow` は本 Issue では触らない。
-- チェックボックスの host は 18px(`--md-checkbox-container-size` 既定)で 32px の行に収まる。state layer(既定 40px)は行からはみ出して隣の行に重なるので 32px に縮める。`touch-target` 属性は付けない(付けると `wrapper` 時に 48px の margin が入る)。
-- 根拠と限界: 高さ 32px は WCAG 2.2 AA(24px)を満たし AAA(44px)は満たさない。行全体が `<label>` なので名前の文字の上も押せ、横幅が広いので押し誤りは縦方向に限られる。誤って隣の行を押してもチェックが切り替わるだけで、削除は「削除する」を押すまで起きない(取り消せる)。保存ダイアログの入力欄・ボタン・他のメニューには広げない(プリセットメニューの項目は同じ特例の対象)。
+- チェックボックスの host は 18px(`--md-checkbox-container-size` 既定)で 40px の行に収まる。state layer は既定 40px で行高と一致し隣の行に重ならないので、`--md-checkbox-state-layer-size` は上書きしない(第9版で第8版の 32px 上書きを削除)。`touch-target` 属性は付けない(付けると `wrapper` 時に 48px の margin が入る)。
+- 変更の経緯(第9版): UI監修前の当初案の実測は、プリセットメニューの項目が 56px(`md-menu-item` の既定。上下 padding 12px・行高下限 56px)、削除用ダイアログの行が約 64px(共有 `.settings-dialog-option` の `min-height: 3rem` + 上下 padding 0.5rem 由来)に行間 gap 8px が加わって 72px 刻みだった(設計書は「48px 以上・行間 8px」としていたが、実際はそれを超過していた)。第8版で 32px・行間 0 に詰め、UI監修2回目でオーナーがこの実測を伝えられたうえで「40px のまま」と確定した(2026-12-03)。
+- 根拠と限界: 高さ 40px は WCAG 2.2 AA(24px)を満たし AAA(44px)は満たさない。行全体が `<label>` なので名前の文字の上も押せ、横幅が広いので押し誤りは縦方向に限られる。誤って隣の行を押してもチェックが切り替わるだけで、削除は「削除する」を押すまで起きない(取り消せる)。保存ダイアログの入力欄・ボタン・他のメニューには広げない(プリセットメニューの項目は同じ特例の対象)。
 - requirements §4 の例外の表に 1 行足す(§9.1)。
 
 #### `Checkbox` ラッパー(`src/ui/md/Checkbox.tsx` 新規)
@@ -491,8 +491,8 @@ export interface SavePresetDialogProps {
 
 - 色はすべて `--md-sys-color-*` トークン(エラー文は `--md-sys-color-error`)。
 - タップ領域(06号・requirements §4 の原則 48dp。例外は削除用ダイアログの行だけ。第8版):
-  - メニュー項目は `.settings-preset-menu` に限り高さ 32px(特例。上記「メニューの構成」)。
-  - 削除用ダイアログの行は高さ 32px・行間 0(特例。上記「タップ領域」)。入力欄は高さ 48px 以上。
+  - メニュー項目は `.settings-preset-menu` に限り高さ 40px(特例。上記「メニューの構成」)。
+  - 削除用ダイアログの行は高さ 40px・行間 0(特例。上記「タップ領域」)。入力欄は高さ 48px 以上。
   - ダイアログのボタンは `md-*-button` の既定。
 
 ### 5.5 削除アイコン
@@ -592,9 +592,9 @@ export interface SavePresetDialogProps {
 - 改めた後: 「- 【確定】よく使う組み合わせを名前付きのプリセットとして端末に保存できる(上限 10 件。保存・削除。Issue #113)」
 - 冒頭の更新日の行に、Issue #113 の改訂を追記する。
 
-§4 のタップ領域の例外の表(83〜88行。#165 の行の後)に次の 1 行を足す(第8版):
+§4 のタップ領域の例外の表(83〜88行。#165 の行の後)に次の 1 行を足す(第8版。第9版で高さを 40dp に改訂):
 
-「| 設定画面のプリセットメニューの項目と、プリセット削除ダイアログの一覧の行(チェックボックスと名前。行全体が 1 つのターゲット) | 高さ 32dp(2rem)・幅は項目・行の全体 | 例外(0dp) | 横幅が十分にあるため縦 32dp でも押しやすさを確保でき(2026-12-03 オーナー判断)、WCAG 2.2 AA(24px)を満たし AAA(44px)は満たさない。誤って押しても、メニューは別のプリセットを選び直せば戻り、ダイアログはチェックが切り替わるだけで削除は「削除する」で確定する。この 2 か所のみに適用し、他のメニュー・ダイアログには広げない | #113 |」
+「| 設定画面のプリセットメニューの項目と、プリセット削除ダイアログの一覧の行(チェックボックスと名前。行全体が 1 つのターゲット) | 高さ 40dp(2.5rem)・幅は項目・行の全体 | 例外(0dp) | 横幅が十分にあるため縦 40dp でも押しやすさを確保でき(2026-12-03 オーナー判断)、WCAG 2.2 AA(24px)を満たし AAA(44px)は満たさない。誤って押しても、メニューは別のプリセットを選び直せば戻り、ダイアログはチェックが切り替わるだけで削除は「削除する」で確定する。この 2 か所のみに適用し、他のメニュー・ダイアログには広げない | #113 |」
 
 ## 10. 統括への確認事項
 
@@ -622,7 +622,7 @@ export interface SavePresetDialogProps {
 | A8 | 雀魂・一番街ルールを適用 → メニューの「プリセットを削除…」 | メニューが閉じ、削除用ダイアログが開く。「テスト1」と 🀄×20 の 2 行が保存順に並び、どちらも未選択。「削除する」が disabled。`mj3calc.rule` は変わらない |
 | A9 | A8 の続き。2 行目の名前の文字の上をクリック → もう一度クリック → チェックボックス自体をクリック | 名前のクリックでチェックが切り替わる(オン → オフ)。チェックボックスのクリックでもオンになる。オンの間だけ「削除する」が押せる。`mj3calc.rule` は変わらない |
 | A10 | A9 の続き(2 行目がオン)。「キャンセル」→ もう一度「プリセットを削除…」 | 何も削除されず、閉じた後はボタンにフォーカス。開き直すと全件が未選択 |
-| A11 | 削除用ダイアログで各行(`label.settings-dialog-option`)と各 `md-checkbox` の `getBoundingClientRect()` を見る。あわせて設定画面の既存の選択ダイアログ(`ChoiceDialogRow`。例: ローカル役)の行の高さを見る | 削除用ダイアログの各行の高さが 32px(±1px)、隣り合う行の間隔(下の top − 上の bottom)が 0(±0.5px)、行の幅がダイアログ内幅いっぱい(名前の文字の上も行の矩形内)。チェックボックスが行の矩形内に収まる。`getComputedStyle(md-checkbox).getPropertyValue('--md-checkbox-state-layer-size')` が `32px`。既存の選択ダイアログの行は高さ 48px 以上のまま(共有クラスが変わっていない) |
+| A11 | 削除用ダイアログで各行(`label.settings-dialog-option`)と各 `md-checkbox` の `getBoundingClientRect()` を見る。あわせて設定画面の既存の選択ダイアログ(`ChoiceDialogRow`。例: ローカル役)の行の高さを見る | 削除用ダイアログの各行の高さが 40px(±1px)、隣り合う行の間隔(下の top − 上の bottom)が 0(±0.5px)、行の幅がダイアログ内幅いっぱい(名前の文字の上も行の矩形内)。チェックボックスが行の矩形内に収まる。`grep -c "md-checkbox-state-layer-size" src/ui/settings/settings.css`(パスは実際の settings.css)が 0(上書きしない。既定 40px)。既存の選択ダイアログの行は高さ 48px 以上のまま(共有クラスが変わっていない) |
 | A12 | 2 行ともオンにして「削除する」 | 2 件とも消えて `presets` が空配列。ダイアログが閉じ、閉じた後はボタンにフォーカス。メニューを開くと「プリセットを削除…」が disabled |
 | A13 | 別のルールで「テスト2」、さらに別のルールで「テスト3」を保存 → 削除用ダイアログを開き、「テスト3」だけオンにして「削除する」 | 「テスト3」だけが消え、「テスト2」は残る |
 | A14 | `Escape`・背景クリック: 削除用ダイアログを開き、「テスト2」をオンにして `Escape` → もう一度開いて背景をクリック | どちらも何も削除されずに閉じ、閉じた後はボタンにフォーカス |
@@ -631,7 +631,7 @@ export interface SavePresetDialogProps {
 | A17 | 幅 375px。A16 の 10 件のうち 1 件の名前を「あ」×20 にした状態で再読込 → そのプリセットを適用 → プリセット行・メニュー・削除用ダイアログを順に表示 | (1) 「あ」×20 の項目について、状態表示(`.settings-preset-row__label`)、メニュー項目(`.settings-preset-menu md-menu-item > [slot='headline']` のうち、その名前のもの)、削除用ダイアログの名前(`.settings-preset-delete__name` のうち、その名前のもの)のそれぞれで `scrollWidth > clientWidth`。(2) 状態表示の高さが `getComputedStyle(el).lineHeight`(24px)と等しい(±1px)。(3) screenshot で末尾が「…」。(4) `document.documentElement.scrollWidth <= 375`。(5) メニューは `document.querySelector('.settings-preset-menu').getBoundingClientRect()`(面の矩形)が `width > 0`・`left >= 0`・`right <= 375`。(6) ダイアログは `mdDialog.shadowRoot.querySelector('dialog').getBoundingClientRect()` が `width > 0`・`left >= 0`・`right <= 375`(ホストは `display: contents` で矩形が 0 になるため、ホストでは測らない) |
 | A18 | `presets` に、正常 1 件・`stored.version: 99` 1 件・`name: 5` 1 件・`stored.version: 1`(v1 形式で `localYaku: true`)1 件・名前 `" 家ルール "` 1 件を入れて再読込 | 正常・v1・「家ルール」(前後の空白なし)の 3 件だけが表示される。v1 のものを適用するとローカル役が一番街。例外・白画面なし |
 | A19 | `mj3calc.userPresets` に `"{"` を入れて再読込 | 0 件で表示され、設定画面が通常どおり動き、`mj3calc.rule` は影響を受けない |
-| A20 | プリセットメニューの各 `md-menu-item`(プリセット・「現在のルールを保存…」・「プリセットを削除…」)、ヘッダーのメニューの項目、保存ダイアログの入力欄の `getBoundingClientRect()` | プリセットメニューの項目がすべて高さ 32px(±1px)。ヘッダーのメニューの項目は 48px 以上のまま。入力欄は 48px 以上。`git diff main -- src/ui/md/Menu.tsx` が空 |
+| A20 | プリセットメニューの各 `md-menu-item`(プリセット・「現在のルールを保存…」・「プリセットを削除…」)、ヘッダーのメニューの項目、保存ダイアログの入力欄の `getBoundingClientRect()` | プリセットメニューの項目がすべて高さ 40px(±1px)。ヘッダーのメニューの項目は 48px 以上のまま。入力欄は 48px 以上。`git diff main -- src/ui/md/Menu.tsx` が空 |
 | A21 | ライト・ダーク両方で、保存ダイアログ・上書き確認・削除用ダイアログ(チェックのオン・オフ両方)・メニューを screenshot。`git diff main -- src \| grep -E '^\+[^+]' \| grep -E '#[0-9a-fA-F]{3,8}\b'` | 文字・エラー文・チェックボックスが読める。grep のヒットが Issue 番号(`#113` 等)とテストの文字列だけで、色の HEX が無い(ヒットは目視で判定。0 件〔grep の終了コード 1〕も合格) |
 | A22 | `npx vitest run src/core/rule-preset.test.ts` と `grep -n "localYakuSet" src/core/rule-preset.ts` → 画面: 設定画面で「ホロじゃんルール」を適用 | テスト合格。`HOLOJAN_RULE` の定義に `localYakuSet` が無く、I197-P01 で `DEFAULT_RULE` との差分が `roundedMangan`・`tenhoDoubleYakuman` の 2 項目だけ。画面では、状態表示「ホロじゃんルール」、ローカル役「なし」、切り上げ満貫あり、天和時のダブル役満は和了牌。ローカル役をホロじゃんに変えると「カスタム」になり、選択肢に「ホロじゃん」が残っている |
 | A23 | バンドル(09号)。**main 側**: `BASEWT=$(mktemp -d)/base`、`git worktree add --detach "$BASEWT" main`、`ln -s "$(pwd)/node_modules" "$BASEWT/node_modules"`、`cp -R wasm/decomposer/pkg "$BASEWT/wasm/decomposer/pkg"`、`cp -R wasm/engine/pkg "$BASEWT/wasm/engine/pkg"`、`(cd "$BASEWT" && npm run build)`。**本ブランチ側**: `npm run build`。両方で、`dist/index.html` の `<script type="module" src>`・`<link rel="modulepreload" href>` が指す JS を `gzip -9 -c <file> \| wc -c` で合計する。設定画面のチャンク(`dist/assets/SettingsScreen-*.js`)も同じく測る。本ブランチの初回 JS に `grep -l "md-checkbox"` を当てる。**後始末**: `rm "$BASEWT/node_modules"`(リンクだけ)→ `git worktree remove "$BASEWT"`、`git worktree list` に残らない | 記録項目(不合格にしない。**検収担当はコードを修正しない**)。基準値・実測値・増分・積算(初回 +0 B、設定画面チャンク約 +3,300 B)との差を記録する。初回 JS に `md-checkbox` が含まれていたら、混入として PR と統括への報告に書く(09号 7。是正は §5.4 のとおり製造側で行う) |
