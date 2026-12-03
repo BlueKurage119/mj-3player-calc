@@ -286,6 +286,20 @@ body {
   opacity: 0.38;
 }
 
+/* 暗い牌(牌テーマが暗)の選択は、アプリのテーマによらず明るくする(Issue #112)。
+   上の暗色の重ねは暗い牌では効かないため、tile.css と同じ secondary-fixed に置き換える */
+.hand-card__tiles
+  button.tile[data-tile-theme="dark"][aria-pressed="true"]::after,
+.hand-card__tiles
+  button.tile[data-tile-theme="dark"][aria-pressed="true"]:hover::after,
+.hand-card__tiles
+  button.tile[data-tile-theme="dark"][aria-pressed="true"]:focus-visible::after,
+.hand-card__tiles
+  button.tile[data-tile-theme="dark"][aria-pressed="true"]:active::after {
+  background: var(--md-sys-color-secondary-fixed);
+  opacity: 0.24;
+}
+
 .hand-card__winning-tile {
   display: inline-flex;
   margin-inline-start: calc(0.25rem - 1px);

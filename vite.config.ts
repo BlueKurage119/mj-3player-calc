@@ -114,6 +114,19 @@ export default {
         clientsClaim: false,
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,wasm,svg,png}'],
+        globIgnores: ['**/node_modules/**/*', '**/dark-*.svg'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin && /\/assets\/dark-[^/]*\.svg$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'tiles-dark',
+              expiration: { maxEntries: 64 },
+              cacheableResponse: { statuses: [200] }
+            }
+          }
+        ],
         ...(buildConfig.isPreview
           ? { navigateFallbackDenylist: [/^\/robots\.txt$/] }
           : {})

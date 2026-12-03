@@ -1,7 +1,9 @@
 import {
   type ComponentType,
+  type ReactNode,
   Suspense,
   lazy,
+  useEffect,
   useLayoutEffect,
   useRef
 } from 'react';
@@ -14,6 +16,8 @@ import {
 import { PwaUpdatePrompt } from './pwa/PwaUpdatePrompt';
 import { MainScreen } from './screen/MainScreen';
 import { AppStateProvider, useAppState } from './state';
+import { useTileTheme } from './theme';
+import { TileThemeContext, prefetchDarkTiles } from './tile';
 
 const SettingsScreen = lazy(() => import('./screen/SettingsScreen'));
 const ScoringTableScreen = lazy(() => import('./screen/ScoringTableScreen'));
@@ -27,6 +31,32 @@ let DevMdGallery: ComponentType | null = null;
 if (import.meta.env.DEV) {
   DevTileGallery = lazy(() => import('./tile/TileGallery'));
   DevMdGallery = lazy(() => import('./md/MdGallery'));
+}
+
+function TileThemeProvider(props: { children: ReactNode }): React.JSX.Element {
+  const { resolved } = useTileTheme();
+
+  useEffect(() => {
+    if (resolved !== 'dark') return;
+    const run = (): void => {
+      prefetchDarkTiles();
+    };
+    run();
+    const sw =
+      typeof navigator !== 'undefined' ? navigator.serviceWorker : null;
+    sw?.addEventListener('controllerchange', run);
+    window.addEventListener('online', run);
+    return () => {
+      sw?.removeEventListener('controllerchange', run);
+      window.removeEventListener('online', run);
+    };
+  }, [resolved]);
+
+  return (
+    <TileThemeContext.Provider value={resolved}>
+      {props.children}
+    </TileThemeContext.Provider>
+  );
 }
 
 export function AppContent(): React.JSX.Element {
@@ -97,9 +127,11 @@ export const App = (): React.JSX.Element => {
   }
 
   return (
-    <AppStateProvider>
-      <AppContent />
-      <PwaUpdatePrompt />
-    </AppStateProvider>
+    <TileThemeProvider>
+      <AppStateProvider>
+        <AppContent />
+        <PwaUpdatePrompt />
+      </AppStateProvider>
+    </TileThemeProvider>
   );
 };

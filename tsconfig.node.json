@@ -21,6 +21,8 @@
     "./scripts/theme-seed.ts",
     "./scripts/theme-colors.ts",
     "./scripts/gen-icons.ts",
-    "./scripts/build-artifacts.ts"
+    "./scripts/build-artifacts.ts",
+    "./scripts/dark-tiles.ts",
+    "./scripts/gen-dark-tiles.ts"
   ]
 }

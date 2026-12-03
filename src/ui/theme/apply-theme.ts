@@ -3,7 +3,7 @@ import {
   type ResolvedTheme,
   type ThemePreference,
   loadAppSettings,
-  saveAppSettings
+  updateAppSettings
 } from './theme-config';
 
 export const DARK_MEDIA_QUERY = '(prefers-color-scheme: dark)';
@@ -137,7 +137,7 @@ export function createThemeController(
     ): void {
       preference = newPref;
       if (options?.persist !== false) {
-        saveAppSettings({ theme: newPref }, storage);
+        updateAppSettings({ theme: newPref }, storage);
       }
 
       if (mediaQuery) {

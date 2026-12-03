@@ -191,7 +191,31 @@ describe('テーマの適用 (C1-A01〜A08)', () => {
     expect(saved).toBeDefined();
     expect(JSON.parse(saved as string)).toEqual({
       version: 1,
-      settings: { theme: 'dark' }
+      settings: { theme: 'dark', tileTheme: 'light' }
+    });
+  });
+
+  it('I112: setPreference で既存の tileTheme を消さずにマージ保存される', () => {
+    const root = createMockRoot();
+    const mockMql = new MockMediaQuery(false);
+    const { storage, map } = createMockStorage({
+      [APP_SETTINGS_STORAGE_KEY]: JSON.stringify({
+        version: 1,
+        settings: { theme: 'auto', tileTheme: 'dark' }
+      })
+    });
+
+    const controller = createThemeController({
+      storage,
+      matchMedia: () => mockMql,
+      root
+    });
+
+    controller.setPreference('light');
+    const saved = map.get(APP_SETTINGS_STORAGE_KEY);
+    expect(JSON.parse(saved as string)).toEqual({
+      version: 1,
+      settings: { theme: 'light', tileTheme: 'dark' }
     });
   });
 
@@ -265,7 +289,7 @@ describe('テーマの適用 (C1-A01〜A08)', () => {
     const saved = map.get(APP_SETTINGS_STORAGE_KEY);
     expect(JSON.parse(saved as string)).toEqual({
       version: 1,
-      settings: { theme: 'light' }
+      settings: { theme: 'light', tileTheme: 'light' }
     });
   });
 });
