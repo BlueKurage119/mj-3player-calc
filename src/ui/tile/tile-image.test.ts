@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Tile, TileOrBack } from '../../core/tile';
-import { tileImageOf, tileLabelOf } from './tile-image';
+import { DARK_TILE_URLS, tileImageOf, tileLabelOf } from './tile-image';
 
 describe('C3: 牌画像マッピング (tileImageOf)', () => {
   it('C3-T01: back は base が base/Back.svg で face が null', () => {
@@ -117,6 +117,57 @@ describe('C3: 牌ラベルマッピング (tileLabelOf)', () => {
   it('C3-T08: 三麻で使わない牌 (m2) で例外を投げる', () => {
     expect(() => tileLabelOf({ type: 'm', n: 2 } as Tile)).toThrow(
       '三麻で使わない牌'
+    );
+  });
+});
+
+describe('Issue #112: ダーク牌画像マッピング (tileImageOf / DARK_TILE_URLS)', () => {
+  it('I112: tileImageOf(t) と tileImageOf(t, "light") が従来と完全一致する', () => {
+    const samples: TileOrBack[] = [
+      { type: 'back' },
+      { type: 'm', n: 1 },
+      { type: 'p', n: 5, red: true },
+      { type: 's', n: 5, red: false },
+      { type: 'z', n: 5 },
+      { type: 'z', n: 7 }
+    ];
+    for (const t of samples) {
+      expect(tileImageOf(t, 'light')).toEqual(tileImageOf(t));
+    }
+  });
+
+  it('I112: dark では表の下地が dark-Front、図柄が dark- 付き、白は face null、裏は Back になる', () => {
+    const back = tileImageOf({ type: 'back' }, 'dark');
+    expect(back).toEqual(tileImageOf({ type: 'back' }, 'light'));
+
+    const haku = tileImageOf({ type: 'z', n: 5 }, 'dark');
+    // 理由: Vite の解決パスプレフィックスに依存しないよう base 配下のファイル名で検証するため
+    expect(haku.base).toContain('base/dark-Front.svg');
+    expect(haku.face).toBeNull();
+
+    const p5Red = tileImageOf({ type: 'p', n: 5, red: true }, 'dark');
+    // 理由: Vite の解決パスプレフィックスに依存しないようファイル名で検証するため
+    expect(p5Red.base).toContain('base/dark-Front.svg');
+    expect(p5Red.face).toContain('assets-dark/dark-Pin5-Dora.svg');
+
+    const m9 = tileImageOf({ type: 'm', n: 9 }, 'dark');
+    // 理由: Vite の解決パスプレフィックスに依存しないようファイル名で検証するため
+    expect(m9.base).toContain('base/dark-Front.svg');
+    expect(m9.face).toContain('assets-dark/dark-Man9.svg');
+
+    const s1 = tileImageOf({ type: 's', n: 1 }, 'dark');
+    // 理由: Vite の解決パスプレフィックスに依存しないようファイル名で検証するため
+    expect(s1.base).toContain('base/dark-Front.svg');
+    expect(s1.face).toContain('assets-dark/dark-Sou1.svg');
+  });
+
+  it('I112: DARK_TILE_URLS は下地 1 + 図柄 28 の 29 本で重複がない', () => {
+    expect(DARK_TILE_URLS.length).toBe(29);
+    expect(new Set(DARK_TILE_URLS).size).toBe(29);
+    // 理由: 白(dark-Haku.svg)が含まれず、下地と図柄28本が揃うことをファイル名末尾で確認するため
+    expect(DARK_TILE_URLS.some(u => u.includes('dark-Haku'))).toBe(false);
+    expect(DARK_TILE_URLS.some(u => u.includes('base/dark-Front.svg'))).toBe(
+      true
     );
   });
 });

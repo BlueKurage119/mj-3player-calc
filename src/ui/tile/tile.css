@@ -40,6 +40,10 @@ button.tile::after {
   pointer-events: none;
 }
 
+button.tile[data-tile-theme="dark"]::after {
+  background: var(--md-sys-color-secondary-fixed);
+}
+
 button.tile:hover::after {
   opacity: 0.08;
 }

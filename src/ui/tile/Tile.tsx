@@ -1,6 +1,7 @@
-import type { JSX } from 'react';
+import { type JSX, useContext, useState } from 'react';
 import type { TileOrBack } from '../../core/tile';
 import { tileImageOf, tileLabelOf } from './tile-image';
+import { TileThemeContext } from './tile-theme-context';
 import './tile.css';
 
 export interface TileProps {
@@ -13,29 +14,62 @@ export interface TileProps {
 export function Tile(props: TileProps): JSX.Element {
   const { tile, selected, onClick, 'aria-label': customLabel } = props;
   const label = customLabel ?? tileLabelOf(tile);
-  const { base, face } = tileImageOf(tile);
+  const theme = useContext(TileThemeContext);
+  const [failedDarkUrl, setFailedDarkUrl] = useState<string | null>(null);
+
+  const primaryImage = tileImageOf(tile, theme);
+  const isFallback =
+    theme === 'dark' &&
+    failedDarkUrl !== null &&
+    (failedDarkUrl === primaryImage.base ||
+      (primaryImage.face !== null && failedDarkUrl === primaryImage.face));
+  const { base, face } = isFallback ? tileImageOf(tile, 'light') : primaryImage;
+  const activeTheme = theme === 'dark' && !isFallback ? 'dark' : 'light';
+  const watchDarkError = activeTheme === 'dark';
 
   const className = selected === true ? 'tile tile--selected' : 'tile';
+  const images = (
+    <>
+      <img
+        src={base}
+        alt=""
+        className="tile__base"
+        onError={watchDarkError ? () => setFailedDarkUrl(base) : undefined}
+      />
+      {face && (
+        <img
+          src={face}
+          alt=""
+          className="tile__face"
+          onError={watchDarkError ? () => setFailedDarkUrl(face) : undefined}
+        />
+      )}
+    </>
+  );
 
   if (onClick) {
     return (
       <button
         type="button"
         className={className}
+        data-tile-theme={activeTheme}
         onClick={onClick}
         aria-label={label}
         aria-pressed={selected}
       >
-        <img src={base} alt="" className="tile__base" />
-        {face && <img src={face} alt="" className="tile__face" />}
+        {images}
       </button>
     );
   }
 
   return (
-    <span role="img" className={className} aria-label={label}>
-      <img src={base} alt="" className="tile__base" />
-      {face && <img src={face} alt="" className="tile__face" />}
+    <span
+      role="img"
+      className={className}
+      data-tile-theme={activeTheme}
+      aria-label={label}
+    >
+      {images}
     </span>
   );
 }
