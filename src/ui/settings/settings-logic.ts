@@ -2,6 +2,7 @@ import { DEFAULT_RULE, type Rule } from '../../core/rule';
 import {
   type NumberRuleItem,
   RULE_ITEMS,
+  type RuleItem,
   type SelectRuleItem,
   type SwitchRuleKey
 } from '../../core/rule-items';
@@ -120,6 +121,11 @@ export function resolveChoice(
 export function currentChoiceLabel(item: SelectRuleItem, rule: Rule): string {
   const current = choiceValue(item, rule);
   return item.options.find(opt => String(opt.value) === current)?.label ?? '';
+}
+
+/** ルール項目が無効表示かどうかを返す */
+export function isRuleItemDisabled(key: RuleItem['key'], rule: Rule): boolean {
+  return key === 'tenhoDoubleYakuman' && !rule.doubleYakuman;
 }
 
 /** スイッチ項目の表示上の選択状態を返す(localYakuSet は ichibangai のときのみオン) */

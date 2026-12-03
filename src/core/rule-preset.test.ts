@@ -71,6 +71,10 @@ describe('B3: ルールプリセット (B3-P01〜B3-P06)', () => {
       'doubleYakuman',
       { ...createDefaultRule(), doubleYakuman: !DEFAULT_DOUBLE_YAKUMAN }
     ],
+    [
+      'tenhoDoubleYakuman',
+      { ...createDefaultRule(), tenhoDoubleYakuman: 'by-winning-tile' }
+    ],
     ['north', { ...createDefaultRule(), north: 'yakuhai' }],
     ['tsumoLoss', { ...createDefaultRule(), tsumoLoss: 'north-split' }],
     ['localYakuSet', { ...createDefaultRule(), localYakuSet: 'ichibangai' }],
@@ -79,8 +83,8 @@ describe('B3: ルールプリセット (B3-P01〜B3-P06)', () => {
 
   test.each(cases)('B3-P04: %s', (key, rule) => {
     const defaultKeys = Object.keys(DEFAULT_RULE);
-    expect(defaultKeys).toHaveLength(14);
-    expect(cases).toHaveLength(14);
+    expect(defaultKeys).toHaveLength(15);
+    expect(cases).toHaveLength(15);
     expect(cases.map(([k]) => k).sort()).toEqual([...defaultKeys].sort());
     expect(rule[key]).not.toEqual(DEFAULT_RULE[key]);
     expect(findRulePreset(rule)).toBe('custom');

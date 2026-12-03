@@ -9,6 +9,7 @@ import {
   commitPointValue,
   currentChoiceLabel,
   formatChangedSummary,
+  isRuleItemDisabled,
   resolveChoice,
   sanitizeDigits,
   switchRuleValue,
@@ -186,5 +187,33 @@ describe('I196-settings-logic-switch: スイッチ項目の選択状態と値の
     expect(switchRuleValue('doubleYakuman', false)).toBe(false);
     expect(switchRuleValue('openRiichi', true)).toBe(true);
     expect(switchRuleValue('openRiichi', false)).toBe(false);
+  });
+});
+
+describe('I198-settings-logic: 天和時のダブル役満の無効判定と変更ラベル', () => {
+  const baseRule = createDefaultRule();
+
+  it('I198-logic-disabled: doubleYakuman=false のときのみ tenhoDoubleYakuman が無効になる', () => {
+    const doubleOff = { ...baseRule, doubleYakuman: false };
+    const doubleOn = { ...baseRule, doubleYakuman: true };
+
+    expect(isRuleItemDisabled('tenhoDoubleYakuman', doubleOff)).toBe(true);
+    expect(isRuleItemDisabled('tenhoDoubleYakuman', doubleOn)).toBe(false);
+
+    for (const item of RULE_ITEMS) {
+      if (item.key !== 'tenhoDoubleYakuman') {
+        expect(isRuleItemDisabled(item.key, doubleOff)).toBe(false);
+      }
+    }
+  });
+
+  it('I198-logic-changedDetailLabels: doubleYakuman=false でも tenhoDoubleYakuman が規定外なら変更一覧に含まれる', () => {
+    expect(
+      changedDetailLabels({
+        ...baseRule,
+        doubleYakuman: false,
+        tenhoDoubleYakuman: 'by-winning-tile'
+      })
+    ).toEqual(['ダブル役満', '天和時のダブル役満']);
   });
 });

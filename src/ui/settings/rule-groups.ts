@@ -34,7 +34,12 @@ export const DETAIL_RULE_GROUPS: readonly DetailRuleGroup[] = [
   {
     id: 'yakuman',
     title: '役満',
-    keys: ['accumlatedYakuman', 'multipleYakuman', 'doubleYakuman']
+    keys: [
+      'accumlatedYakuman',
+      'multipleYakuman',
+      'doubleYakuman',
+      'tenhoDoubleYakuman'
+    ]
   },
   { id: 'local', title: 'ローカル', keys: ['openRiichi', 'localYakuSet'] }
 ];

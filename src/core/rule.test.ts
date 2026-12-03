@@ -17,6 +17,7 @@ import {
   DEFAULT_RED,
   DEFAULT_ROUNDED_MANGAN,
   DEFAULT_RULE,
+  DEFAULT_TENHO_DOUBLE_YAKUMAN,
   DEFAULT_TSUMO_LOSS,
   HONBA_POINT_MAX,
   HONBA_POINT_MIN,
@@ -29,6 +30,7 @@ import {
   isValidRule,
   redCountOf,
   usesIchibangaiYaku,
+  usesTenhoMaxInterpretation,
   validateRule
 } from './rule';
 import { RULE_ITEMS } from './rule-items';
@@ -44,6 +46,7 @@ const ALL_RULE_KEYS: readonly RuleIssueKey[] = [
   'accumlatedYakuman',
   'multipleYakuman',
   'doubleYakuman',
+  'tenhoDoubleYakuman',
   'north',
   'tsumoLoss',
   'localYakuSet',
@@ -52,7 +55,7 @@ const ALL_RULE_KEYS: readonly RuleIssueKey[] = [
 
 describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
   // 出典: mahjong-rules.md の各節の太字(所定値)
-  test('B1-R01: DEFAULT_RULE の全14項目が仕様の所定値と一致する', () => {
+  test('B1-R01: DEFAULT_RULE の全15項目が仕様の所定値と一致する', () => {
     expect(DEFAULT_RULE.red).toBe(DEFAULT_RED);
     expect(DEFAULT_RULE.red).toBe(1);
     expect(DEFAULT_RULE.honbaPoint).toBe(DEFAULT_HONBA_POINT);
@@ -73,6 +76,8 @@ describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
     expect(DEFAULT_RULE.multipleYakuman).toBe(true);
     expect(DEFAULT_RULE.doubleYakuman).toBe(DEFAULT_DOUBLE_YAKUMAN);
     expect(DEFAULT_RULE.doubleYakuman).toBe(true);
+    expect(DEFAULT_RULE.tenhoDoubleYakuman).toBe(DEFAULT_TENHO_DOUBLE_YAKUMAN);
+    expect(DEFAULT_RULE.tenhoDoubleYakuman).toBe('always');
     expect(DEFAULT_RULE.north).toBe(DEFAULT_NORTH);
     expect(DEFAULT_RULE.north).toBe('nukidora');
     expect(DEFAULT_RULE.tsumoLoss).toBe(DEFAULT_TSUMO_LOSS);
@@ -81,7 +86,7 @@ describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
     expect(DEFAULT_RULE.localYakuSet).toBe('none');
     expect(DEFAULT_RULE.openRiichi).toBe(DEFAULT_OPEN_RIICHI);
     expect(DEFAULT_RULE.openRiichi).toBe(false);
-    expect(Object.keys(DEFAULT_RULE).length).toBe(14);
+    expect(Object.keys(DEFAULT_RULE).length).toBe(15);
   });
 
   // 出典: 設計書 §4.1
@@ -92,7 +97,7 @@ describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
   });
 
   // 出典: 設計書 §4.1・§5.1
-  test('B1-R03: compareRules: DEFAULT_RULE から1項目だけ変えた14通りがすべて false、同値なら true', () => {
+  test('B1-R03: compareRules: DEFAULT_RULE から1項目だけ変えた15通りがすべて false、同値なら true', () => {
     expect(compareRules(DEFAULT_RULE, { ...DEFAULT_RULE })).toBe(true);
 
     const mutations: Record<keyof Rule, Rule> = {
@@ -106,6 +111,10 @@ describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
       accumlatedYakuman: { ...DEFAULT_RULE, accumlatedYakuman: false },
       multipleYakuman: { ...DEFAULT_RULE, multipleYakuman: false },
       doubleYakuman: { ...DEFAULT_RULE, doubleYakuman: false },
+      tenhoDoubleYakuman: {
+        ...DEFAULT_RULE,
+        tenhoDoubleYakuman: 'by-winning-tile'
+      },
       north: { ...DEFAULT_RULE, north: 'yakuhai' },
       tsumoLoss: { ...DEFAULT_RULE, tsumoLoss: 'north-split' },
       localYakuSet: { ...DEFAULT_RULE, localYakuSet: 'ichibangai' },
@@ -172,6 +181,10 @@ describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
       { key: 'tsumoLoss', rule: { ...DEFAULT_RULE, tsumoLoss: 'x' } },
       { key: 'doubleWindFu', rule: { ...DEFAULT_RULE, doubleWindFu: 3 } },
       { key: 'doubleYakuman', rule: { ...DEFAULT_RULE, doubleYakuman: 1 } },
+      {
+        key: 'tenhoDoubleYakuman',
+        rule: { ...DEFAULT_RULE, tenhoDoubleYakuman: 'invalid' }
+      },
       { key: 'north', rule: { ...DEFAULT_RULE, north: 'x' } },
       { key: 'localYakuSet', rule: { ...DEFAULT_RULE, localYakuSet: 'foo' } },
       { key: 'ippatsu', rule: { ...DEFAULT_RULE, ippatsu: 1 } }
@@ -183,7 +196,7 @@ describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
       expect(issues[0]?.key).toBe(key);
     }
 
-    // 項目欠落: 14項目それぞれ欠落させた場合に該当keyのissueが1件
+    // 項目欠落: 15項目それぞれ欠落させた場合に該当keyのissueが1件
     for (const key of ALL_RULE_KEYS) {
       const copy = { ...DEFAULT_RULE } as Record<string, unknown>;
       delete copy[key];
@@ -196,17 +209,17 @@ describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
     const nonObjectCases = [null, [], 42, 'x'];
     for (const invalid of nonObjectCases) {
       const issues = validateRule(invalid);
-      expect(issues.length).toBe(14);
+      expect(issues.length).toBe(15);
       const keys = issues.map(i => i.key).sort();
       expect(keys).toEqual([...ALL_RULE_KEYS].sort());
     }
   });
 
-  // 出典: 設計書 §4.7・§5.1 (Issue #196 で14項目へ縮退)
-  test('B1-R08: RULE_ITEMS の全14キー一致・defaultValue一致・範囲定数一致', () => {
+  // 出典: 設計書 §4.7・§5.1 (Issue #198 で15項目)
+  test('B1-R08: RULE_ITEMS の全15キー一致・defaultValue一致・範囲定数一致', () => {
     const itemKeys = RULE_ITEMS.map(i => i.key);
-    expect(itemKeys.length).toBe(14);
-    expect(new Set(itemKeys).size).toBe(14);
+    expect(itemKeys.length).toBe(15);
+    expect(new Set(itemKeys).size).toBe(15);
     expect(itemKeys.slice().sort()).toEqual([...ALL_RULE_KEYS].sort());
 
     for (const item of RULE_ITEMS) {
@@ -273,5 +286,67 @@ describe('I196: ルール項目の縮退 (I196-R01〜R03)', () => {
     expect(compareRules(noneRule, ichibangaiRule)).toBe(false);
     expect(compareRules(noneRule, holojanRule)).toBe(false);
     expect(compareRules(ichibangaiRule, holojanRule)).toBe(false);
+  });
+});
+
+describe('I198: 天和時のダブル役満 (I198-R01〜R03)', () => {
+  test('I198-R01: usesTenhoMaxInterpretation は doubleYakuman=false なら常に true、true のときは always で true / by-winning-tile で false', () => {
+    expect(
+      usesTenhoMaxInterpretation({
+        doubleYakuman: true,
+        tenhoDoubleYakuman: 'always'
+      })
+    ).toBe(true);
+    expect(
+      usesTenhoMaxInterpretation({
+        doubleYakuman: true,
+        tenhoDoubleYakuman: 'by-winning-tile'
+      })
+    ).toBe(false);
+    expect(
+      usesTenhoMaxInterpretation({
+        doubleYakuman: false,
+        tenhoDoubleYakuman: 'always'
+      })
+    ).toBe(true);
+    expect(
+      usesTenhoMaxInterpretation({
+        doubleYakuman: false,
+        tenhoDoubleYakuman: 'by-winning-tile'
+      })
+    ).toBe(true);
+  });
+
+  test('I198-R02: validateRule は tenhoDoubleYakuman の2値を通し、欠損・undefined・不正値を issue にする', () => {
+    expect(
+      validateRule({ ...DEFAULT_RULE, tenhoDoubleYakuman: 'always' })
+    ).toEqual([]);
+    expect(
+      validateRule({ ...DEFAULT_RULE, tenhoDoubleYakuman: 'by-winning-tile' })
+    ).toEqual([]);
+
+    for (const bad of [undefined, null, 1, '', 'other']) {
+      const issues = validateRule({
+        ...DEFAULT_RULE,
+        tenhoDoubleYakuman: bad
+      });
+      expect(issues).toHaveLength(1);
+      expect(issues[0]?.key).toBe('tenhoDoubleYakuman');
+    }
+  });
+
+  test('I198-R03: compareRules は doubleYakuman=false でも tenhoDoubleYakuman を比較に含める', () => {
+    const a: Rule = {
+      ...DEFAULT_RULE,
+      doubleYakuman: false,
+      tenhoDoubleYakuman: 'always'
+    };
+    const b: Rule = {
+      ...DEFAULT_RULE,
+      doubleYakuman: false,
+      tenhoDoubleYakuman: 'by-winning-tile'
+    };
+    expect(compareRules(a, b)).toBe(false);
+    expect(compareRules(b, { ...b })).toBe(true);
   });
 });
