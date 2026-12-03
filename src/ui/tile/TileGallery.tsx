@@ -1,6 +1,7 @@
 import { type JSX, useState } from 'react';
 import type { TileOrBack } from '../../core/tile';
 import { Tile } from './Tile';
+import { TileThemeContext } from './tile-theme-context';
 
 const allTiles: TileOrBack[] = [
   // 萬子 (2種)
@@ -40,13 +41,33 @@ const allTiles: TileOrBack[] = [
   { type: 'back' }
 ];
 
+function tileKey(tile: TileOrBack, index: number): string {
+  const base =
+    tile.type === 'back'
+      ? 'back'
+      : `${tile.type}${tile.n}${
+          tile.type !== 'z' && tile.n === 5 && 'red' in tile && tile.red
+            ? 'r'
+            : ''
+        }`;
+  return `${base}-${index}`;
+}
+
 export function TileGallery(): JSX.Element {
   const [interactiveSelected, setInteractiveSelected] = useState(false);
+  const [darkInteractiveSelected, setDarkInteractiveSelected] = useState(false);
   const [size, setSize] = useState<'1.5rem' | '2.5rem' | '4rem'>('2.5rem');
+
+  const tileListStyle = {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '0.5rem',
+    '--tile-width': size
+  } as React.CSSProperties;
 
   return (
     <main style={{ padding: '1.5rem' }}>
-      <h1>牌ギャラリー (C3 検収用)</h1>
+      <h1>牌ギャラリー (C3・#112 検収・監修用)</h1>
 
       <section style={{ marginBottom: '2rem' }}>
         <h2>表示サイズ切替</h2>
@@ -65,31 +86,22 @@ export function TileGallery(): JSX.Element {
 
       <section style={{ marginBottom: '2rem' }}>
         <h2>30種の牌一覧 (サイズ: {size})</h2>
-        <div
-          style={
-            {
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '0.5rem',
-              '--tile-width': size
-            } as React.CSSProperties
-          }
-        >
-          {allTiles.map((tile, index) => {
-            const key =
-              tile.type === 'back'
-                ? 'back'
-                : `${tile.type}${tile.n}${
-                    tile.type !== 'z' &&
-                    tile.n === 5 &&
-                    'red' in tile &&
-                    tile.red
-                      ? 'r'
-                      : ''
-                  }`;
-            return <Tile key={`${key}-${index}`} tile={tile} />;
-          })}
-        </div>
+        <h3>明 (light)</h3>
+        <TileThemeContext.Provider value="light">
+          <div style={tileListStyle}>
+            {allTiles.map((tile, index) => (
+              <Tile key={`light-${tileKey(tile, index)}`} tile={tile} />
+            ))}
+          </div>
+        </TileThemeContext.Provider>
+        <h3 style={{ marginTop: '1.5rem' }}>暗 (dark)</h3>
+        <TileThemeContext.Provider value="dark">
+          <div style={tileListStyle}>
+            {allTiles.map((tile, index) => (
+              <Tile key={`dark-${tileKey(tile, index)}`} tile={tile} />
+            ))}
+          </div>
+        </TileThemeContext.Provider>
       </section>
 
       <section style={{ marginBottom: '2rem' }}>
@@ -155,6 +167,42 @@ export function TileGallery(): JSX.Element {
             />
           </div>
         </div>
+        <h3 style={{ marginTop: '1.5rem' }}>暗 (dark) の状態バリエーション</h3>
+        <TileThemeContext.Provider value="dark">
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '1rem',
+              alignItems: 'center'
+            }}
+          >
+            <div>
+              <p>暗・押下可能 (未選択)</p>
+              <Tile
+                tile={{ type: 'z', n: 1 }}
+                selected={false}
+                onClick={() => {}}
+              />
+            </div>
+            <div>
+              <p>暗・押下可能 (選択状態)</p>
+              <Tile
+                tile={{ type: 'z', n: 1 }}
+                selected={true}
+                onClick={() => {}}
+              />
+            </div>
+            <div>
+              <p>暗・押下可能 (クリックで選択切替)</p>
+              <Tile
+                tile={{ type: 'p', n: 5, red: true }}
+                selected={darkInteractiveSelected}
+                onClick={() => setDarkInteractiveSelected(prev => !prev)}
+              />
+            </div>
+          </div>
+        </TileThemeContext.Provider>
       </section>
     </main>
   );

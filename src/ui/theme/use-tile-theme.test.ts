@@ -1,6 +1,17 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { APP_SETTINGS_STORAGE_KEY } from './theme-config';
-import { createTileThemeStore } from './use-tile-theme';
+
+vi.mock('./use-theme', () => ({
+  useTheme: () => ({
+    preference: 'auto',
+    resolved: 'light',
+    setPreference: () => {}
+  })
+}));
+
+import { createTileThemeStore, useTileTheme } from './use-tile-theme';
 
 function createMockStorage(initialData?: Record<string, string>) {
   const map = new Map<string, string>(Object.entries(initialData ?? {}));
@@ -54,5 +65,15 @@ describe('Issue #112: createTileThemeStore', () => {
     unsubscribe();
     store.setPreference('auto');
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('I112: SSR (renderToStaticMarkup) でも getServerSnapshot により例外なく描画できる', () => {
+    function Probe() {
+      const { preference, resolved } = useTileTheme();
+      return createElement('span', null, `${preference}:${resolved}`);
+    }
+    expect(renderToStaticMarkup(createElement(Probe))).toBe(
+      '<span>light:light</span>'
+    );
   });
 });

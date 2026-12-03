@@ -14,6 +14,7 @@
 - 加工内容:
   - `Regular` ディレクトリから三人麻雀で使用する図柄 29 ファイルを選定して取り込み
   - SVGO (`svgo.tiles.config.mjs`) による最適化 (viewBox 保持)
+  - ダーク表示用に、取り込んだ 29 ファイルの色を置き換えた版を `scripts/dark-tiles.ts` で生成(黒の線を白、白の地を黒、緑・赤・青を白と混ぜた淡い色に変換)
 
 ## 牌の下地・裏 (livewing/mahjong-calc)
 
@@ -24,6 +25,7 @@
 - ライセンス: MIT License (Copyright 2021 livewing.net、全文はリポジトリルートの `LICENSE` を参照)
 - 使用内容:
   - 表の下地 `bg.svg`・裏 `back.svg` を内容そのままで `Front.svg`・`Back.svg` に改名して使用
+  - ダーク表示用の表の下地 `images/dark/bg.svg` を内容そのままで `dark-Front.svg` に改名して使用
   - 絵柄を下地に重ねて 0.9 倍に縮小する配置を参考にした
 
 ## アイコン (Material Symbols)
@@ -87,7 +89,7 @@
   - URL: https://github.com/vite-pwa/vite-plugin-pwa
   - バージョン: 0.21.2
   - ライセンス: MIT License (`Copyright (c) 2020-PRESENT Anthony Fu`、全文は `LICENSES/MIT.txt` を参照)
-- Workbox (`workbox-core`・`workbox-precaching`・`workbox-routing`)
+- Workbox (`workbox-core`・`workbox-precaching`・`workbox-routing`・`workbox-strategies`・`workbox-expiration`・`workbox-cacheable-response`)
   - URL: https://github.com/googlechrome/workbox
   - バージョン: 7.4.1
   - ライセンス: MIT License (`Copyright 2018 Google LLC`、全文は `LICENSES/MIT.txt` を参照)

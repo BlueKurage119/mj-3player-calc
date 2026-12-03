@@ -59,7 +59,11 @@ export function useTileTheme(): TileThemeState & {
   setPreference: (p: TileThemePreference) => void;
 } {
   const store = getDefaultStore();
-  const preference = useSyncExternalStore(store.subscribe, store.getPreference);
+  const preference = useSyncExternalStore(
+    store.subscribe,
+    store.getPreference,
+    store.getPreference
+  );
   const { resolved: appResolved } = useTheme();
   return {
     preference,
