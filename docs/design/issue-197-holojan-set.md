@@ -4,7 +4,7 @@
 - 設計担当: mj3calc-designer(Claude Opus 5.5)
 - 基準コミット: main 6736da5(#196 マージ済み)
 - 並行: #198(天和時のダブル役満の判定。別worktree。設計書はブランチ `claude/issue-198-tenhou-double-865472` の `docs/design/issue-198-tenhou-double.md`)
-- 状態: 第2版(U1〜U4 回答反映済み・独立レビュー指摘13件を反映・設計承認待ち)
+- 状態: 第3版(プリセット行のオーナー判断 2026-12-03 を反映・設計承認待ち)
 
 ## 1. 目的と範囲
 
@@ -32,7 +32,7 @@
 4. プリセット「ホロじゃん」= 段位戦ルールとの差分が `roundedMangan: true`・`localYakuSet: 'holojan'` だけ。`doubleYakuman: true`・`multipleYakuman: true` の固定値(段位戦の既定と同値)
 5. ローカル役 UI はツモ損と同じダイアログ形式。選択肢ごとに採用役の説明を付ける
 6. 【確定】三風刻と場風・自風(・共通役牌の北)の役牌は**複合あり(併加)**。オーナー判断(2026-12-03、U1)。出典: Wikipedia「麻雀のローカル役」三風刻の節(版 oldid=111594506、2026-11-01T00:28:47Z。https://ja.wikipedia.org/w/index.php?title=%E9%BA%BB%E9%9B%80%E3%81%AE%E3%83%AD%E3%83%BC%E3%82%AB%E3%83%AB%E5%BD%B9&oldid=111594506 。MediaWiki API で版と原文を取得して確認。同節は、含まれる役牌と複合する旨と、東場の東家でダブ東+三風刻が満貫になる例を記す)。出典の範囲は三風刻と役牌の複合まで。北を共通役牌にしたときの北の役牌との複合は、出典に記述がなく、同じ役牌として併加とするオーナー判断による
-7. 【確定】プリセット UI はドロップダウン(オーナー判断 2026-12-03、U2 A案)。「カスタム」の置き方・「戻す」ボタン削除は【設計案】
+7. 【確定】プリセット行は、左に現在の状態(段位戦ルール/ホロじゃん/カスタム)、右に「プリセット」と表示するドロップダウン(選択肢は段位戦ルール・ホロじゃんの2つ)。「カスタム」項目・「段位戦ルールに戻す」ボタンは置かない(オーナー判断 2026-12-03・首席経由。U2 A案を具体化し、旧 U4 を置き換え)
 
 ### 2.2 出典の扱い(07号)
 
@@ -118,35 +118,34 @@
 - `HelpScreen.tsx` 323行【設計案】: 「…一番街を選ぶと、一番街ルールのローカル役をまとめて採用します。」の後に「ホロじゃんを選ぶと、ホロじゃんで採用されているローカル役(三風刻を含む)を採用します。」を加える
 - `rule-groups.ts`: 変更なし(`local` は `['openRiichi','localYakuSet']` のまま)
 
-### 5.2 プリセット行(ドロップダウン【確定】。U2 A案)
+### 5.2 プリセット行(【確定】オーナー判断 2026-12-03・首席経由。先の U4「可視ラベルなし・aria-label のみ」を置き換える)
 
-**部品の調査結果**: 没案のドロップダウン実装は、#50 で設定画面用に作られ監修で廃止された `src/ui/md/Select.tsx`(`md-outlined-select`・`md-select-option` のラッパー。`b797ed4` で追加、現在は `MdGallery` だけが使用)である。ほかのドロップダウン実装は見つからなかった(10章)。これを再利用し、新規の md ラッパーは作らない。`src/ui/md/Menu.tsx`(ヘッダーメニュー用)は値表示を持たないため使わない。
+確定した構成:
 
-`PresetRow.tsx` の新しい構成:
+- 左: 現在の状態を文字で表示する(「段位戦ルール」/「ホロじゃん」/「カスタム」)。現行 `PresetRow` の `settings-preset-row__label` の表示をそのまま残し、`findRulePreset(rule)` の結果を `RULE_PRESETS` の `name`(一致なしは「カスタム」)で表示する
+- 右: 画面に「プリセット」と表示されるドロップダウン(操作専用)。選択肢は「段位戦ルール」「ホロじゃん」の2つだけ。選ぶとそのルールに切り替わる(確認ダイアログなし)
+- 選べない「カスタム」項目は置かない。「段位戦ルールに戻す」ボタンは置かない
 
-- 【確定】(オーナー判断 2026-12-03、U4)PresetRow は画面に「ルール」を表示せず、aria-label にだけ「ルール」を入れる。見出しは `RuleSection.tsx` 70行の既存 `<h2 className="settings-section__title">ルール</h2>` が担う(可視の重複を避ける)
-- `Select`(`label` は空、`ariaLabel="ルール"`、`value` は `findRulePreset(rule)`)を行に置く。選択肢:
-  - `SelectOption value="ranked"`「段位戦ルール」
-  - `SelectOption value="holojan"`「ホロじゃん」
-  - 【設計案】`SelectOption value="custom" disabled`「カスタム」を常に置く(現在値がカスタムのときの表示用。選べない)
-- 選択時: `ranked` → `onApplyPreset(createDefaultRule())`、`holojan` → `onApplyPreset({ ...HOLOJAN_RULE })`。確認ダイアログなし。props の `onResetToRanked` を `onApplyPreset: (rule: Rule) => void` に改名(呼び出し側 `RuleSection.tsx`・`RuleSectionViewProps` も追従)
-- 【設計案】「段位戦ルールに戻す」ボタンは削除する(ドロップダウンで段位戦ルールを選べば同じ操作になる)
-- ルート要素のクラス `settings-preset-row` は維持する(AC-10 のチャンク特定に使う)
-- ラッパーの変更(`src/ui/md` の変更はこの3点だけ):
-  - `Select.tsx`: `ariaLabel?: string` を追加し、`md-outlined-select` の `aria-label` 属性に渡す
-  - `SelectOption`: `disabled?: boolean` を追加し、`md-select-option` に渡す
-  - `jsx.d.ts` 125行の `'md-select-option'` に `disabled?: boolean | undefined;` を追加(`md-outlined-select` に `aria-label` が型で通らなければ同様に追加)
-- 「カスタム」(disabled)がフィールドに表示されない場合: `displayText` の上書きは使わない(`select.js` の `updateValueAndDisplayText` が値の更新ごとに上書きし、`Select.tsx` の `useLayoutEffect` も毎描画 `value` を設定するため成立しない)。代わりに、**現在値がカスタムのときだけ「カスタム」の option を disabled にせず `selected` で描画する**(一時 option。プリセット一致時は描画しない)。選ばれても `onValueChange('custom')` は無視する。この方法でも表示できなければ、実装を止めて設計差戻しとする(統括へ報告)
+#### 5.2.1 部品の選定(設計判断: (b) メニューボタンを採用)
 
-#### 5.2.1 確定後の仕様と承認時の確認事項
+| 案 | 実物で確認したこと | 評価 |
+| --- | --- | --- |
+| (a) `md-outlined-select`(`src/ui/md/Select.tsx`)を使い、選択後に値を空へ戻して「プリセット」表示に戻す | `node_modules/@material/web/select/internal/select.js` 569〜584行: 項目選択時は `selectItem` の戻り値 `hasChanged` が真のときだけ `dispatchInteractionEvents()`(input/change)を発火する。同値選択では change が出ない。また `Select.tsx` の `useLayoutEffect` は毎描画 `value` を書き戻すため、値を空に戻す処理と React 側の `value` を常に `''` に固定する必要がある | 不採用。値を表示する部品を操作専用に転用するため、空表示・同値選択・`useLayoutEffect` の書き戻しの3点で回避策が要る。設定画面チャンクに select 一式が増える(#50 の esbuild 概算で select+switch 約13,500 B) |
+| (b) ボタン+`md-menu`(`src/ui/md/Menu.tsx` の `Menu`・`MenuItem`) | `Menu` は `anchor`(ref)・`open`・`onClose` を受け、`positioning="popover"` で開く(Menu.tsx 17〜65行)。`MenuItem` は `onSelect`・`disabled` を持つ(69〜119行)。`AppHeader.tsx` 89行でヘッダーメニューとして実運用中、`MdGallery.tsx` 174〜183行に見本あり | **採用**。MD3 のメニューボタンの形で「操作専用」と一致する。同値選択も `onSelect` が毎回呼ばれる。`Menu` はメインチャンクで既に読み込まれており、`src/ui/md` の変更は不要 |
 
-| 論点 | 仕様 |
-| --- | --- |
-| 「カスタム」を選んでも何も起きない | 【設計案】disabled の option として置く(上記の代替手順あり)。設計承認時にオーナーへ確認(13章) |
-| 375px 幅での収まり | メニューはアンカー(select 本体)の幅に揃う。最長「段位戦ルール」6文字。**実挙動未確認**(11章)。AC-9 で確認 |
-| ローカル役・ツモ損のダイアログ形式との不統一 | U2 で A案(ドロップダウン)に確定済み。混在は受け入れる |
-| 「段位戦ルールに戻す」ボタン | 【設計案】削除。設計承認時にオーナーへ確認 |
-| バンドル | 設定画面チャンクに `md-outlined-select` 一式が加わる(#50 の esbuild 概算で select+switch 約13,500 B、select 単体は未測定)。AC-10 で記録 |
+(b) の実装:
+
+- `PresetRow.tsx`:
+  - ルート要素 `<div className="settings-preset-row">`(クラス維持。AC-10 のチャンク特定に使う)
+  - 左 `<span className="settings-preset-row__label">{状態}</span>`
+  - 右 `<button type="button" className="settings-preset-row__menu-btn" aria-haspopup="menu" aria-expanded={open} ref={anchorRef} onClick={() => setOpen(v => !v)}>プリセット<SymbolIcon d={SYMBOL_EXPAND_MORE} size="1.25rem" /></button>`。見た目は現行 `.settings-preset-row__reset-btn`(settings.css 69行)のトークンを流用したテキストボタン(新しい色は使わない)
+  - `<Menu open={open} anchor={anchorRef} onClose={() => setOpen(false)}>` の中に `RULE_PRESETS.map(p => <MenuItem onSelect={() => { onApplyPreset({ ...p.rule }); setOpen(false); }}>{p.name}</MenuItem>)`
+  - props: `onResetToRanked` を `onApplyPreset: (rule: Rule) => void` に改名(呼び出し側 `RuleSection.tsx`・`RuleSectionViewProps` も追従)
+- `settings.css`: `.settings-preset-row__reset-btn`(69・81行)を `.settings-preset-row__menu-btn` に改名・調整(`:disabled` の規則は削除)
+- `src/ui/md/Select.tsx`・`jsx.d.ts` は**変更しない**(第2版の ariaLabel・disabled 追加は不要になった)
+- 現在のプリセットと同じ項目を選んだとき: `onApplyPreset` はそのプリセットのルールを渡す。値が同じなら状態は変わらない(`set-rule` の保存が走ってもよい)
+
+**実挙動未確認**: 設定画面内での `md-menu`(popover)の位置・375px での収まり・ダークテーマでの配色。製造での確認手順は AC-9。メニューが表示されない・ボタンから大きく離れる・画面外にはみ出す・選択しても閉じない、のいずれかが起き、`Menu` の既存 props の範囲で直せない場合は、実装を止めて統括へ設計差戻しを求める(`src/ui/md/Menu.tsx` の改造や (a) への切り替えは製造担当の判断で行わない)
 
 #### 5.2.2 画面構成(375px、設定画面のルール節)
 
@@ -157,10 +156,11 @@
 │ テーマ(現行どおり)                    │
 ├─────────────────────────────────────┤
 │ ルール                ← 既存の h2       │
-│ ┌──────────────────────┐            │ ← PresetRow(可視ラベルなし、
-│ │ 段位戦ルール        ▾ │            │   aria-label「ルール」)
-│ └──────────────────────┘            │
-│  (開くと) 段位戦ルール ✓ / ホロじゃん / カスタム(灰色・選べない) │
+│ 段位戦ルール                プリセット ▾ │ ← PresetRow(左: 状態 / 右: メニューボタン)
+│                       ┌────────────┐ │
+│          (開くと)      │ 段位戦ルール │ │ ← md-menu(2項目のみ)
+│                       │ ホロじゃん   │ │
+│                       └────────────┘ │
 │ 赤ドラ   [赤なし|2枚|4枚]              │
 │ 喰い断 ……(基本項目は現行どおり)        │
 │ ツモ損                ツモ損あり  >     │
@@ -214,11 +214,12 @@
 | `src/ui/settings/rule-help.test.ts` | 15行のキー一覧と50行の `RULE_HELP_TEXTS.localYakuSet` の期待を削除。`LOCAL_YAKU_SET_DESCRIPTIONS` の3値を検証 |
 | `src/ui/state/situation-rules.test.ts` | holojan の `tenhoLabel` が「地和/人和」に更新。燕返し・槓振りは非表示のまま |
 | `src/ui/settings/settings-logic.test.ts` | `I196-logic-switchSelected` 等の削除 |
-| `src/ui/settings/RuleSection.test.tsx` | `onResetToRanked` の9か所(`grep -c` 実測)を `onApplyPreset` に置換。`D6-RuleSection-basic-and-preset`・`D6-RuleSection-custom-preset`(戻すボタンの disabled 検証)を、ドロップダウンの値・戻すボタン無しの検証に書き換え。`D6-RuleSection-open-accordion`(help 9項目)は `localYakuSet` の help 削除で8項目に更新。ローカル役行が `aria-haspopup="dialog"` で現在値「なし」、プリセット行に `md-outlined-select`(`aria-label="ルール"`)と option 3つ(custom は disabled) |
+| `src/ui/settings/RuleSection.test.tsx` | `onResetToRanked` の9か所(`grep -c` 実測)を `onApplyPreset` に置換。`D6-RuleSection-basic-and-preset`・`D6-RuleSection-custom-preset`(戻すボタンの disabled 検証)を書き換え: 左の状態表示が既定で「段位戦ルール」、ルール変更で「カスタム」、`HOLOJAN_RULE` で「ホロじゃん」。右に `aria-haspopup="menu"` で文字「プリセット」のボタンがある。「段位戦ルールに戻す」の文字が無い。`D6-RuleSection-open-accordion`(help 9項目)は `localYakuSet` の help 削除で8項目に更新。ローカル役行が `aria-haspopup="dialog"` で現在値「なし」 |
+| `src/ui/settings/PresetRow.test.tsx`(新規) | `I197-preset-menu`: ボタン押下で `md-menu` が open になり項目が「段位戦ルール」「ホロじゃん」の2つだけ(「カスタム」なし)。「ホロじゃん」選択で `onApplyPreset` が `HOLOJAN_RULE` と等しいルールで1回呼ばれる。現在と同じ「段位戦ルール」を選んでも `onApplyPreset` が呼ばれる |
 
 ## 9. 受け入れ条件
 
-すべてワークツリーのルートで実行する。【設計案】の項目(「カスタム」の disabled option・戻すボタン削除・HelpScreen 文言)は、**設計承認で確定した場合**にその内容で判定する。承認時に変更された場合は統括の指示する内容で判定する。
+すべてワークツリーのルートで実行する。【設計案】の項目(HelpScreen 文言・メニューボタン部品)は、**設計承認で確定した場合**にその内容で判定する。承認時に変更された場合は統括の指示する内容で判定する。
 
 - [ ] AC-1 `npm run lint && npm run typecheck && npm run format:check` が終了コード0
 - [ ] AC-2 `npm test` 全件成功
@@ -228,7 +229,7 @@
 - [ ] AC-6 `grep -n "'sanpuko'" src/core/yaku.ts` が1件、`grep -n "sanpuko: '三風刻'" src/ui/result/hora/labels.ts` が1件
 - [ ] AC-7 `grep -n "holojan" src/core/rule-preset.ts` で `RULE_PRESETS` への追加と `HOLOJAN_RULE` がヒットし、`HOLOJAN_RULE` が `DEFAULT_RULE` との差分 `roundedMangan: true`・`localYakuSet: 'holojan'`(#198 先行時は `tenhoDoubleYakuman` も)だけであることを目視
 - [ ] AC-8 `docs/mahjong-rules.md`: `grep -c "Issue #197" docs/mahjong-rules.md` が6以上(6章末の6か所)、`grep -n "公式資料との照合は未実施" docs/mahjong-rules.md` が1件以上、三風刻と役牌の複合が【確定】で、出典(oldid=111594506)を含むこと
-- [ ] AC-9 実画面(本番ビルド): `npm run build` の後 `npx vite preview --port 4197 --strictPort` を起動し、`http://localhost:4197/` を幅375pxで開いて設定画面へ。(1) ルール見出しの下のプリセット行がドロップダウンで「段位戦ルール」表示、可視の「ルール」ラベルが見出し以外に無い (2) 開くと「段位戦ルール/ホロじゃん/カスタム(選べない)」が画面内に収まる (3) 「ホロじゃん」を選び、「詳細設定」のアコーディオンを開くと、切り上げ満貫オン・ローカル役「ホロじゃん」で、プリセット表示が「ホロじゃん」 (4) 詳細設定のローカル役を「なし」に変えると表示「カスタム」 (5) ローカル役の行をタップするとダイアログにラジオ3つと説明 (6) コンソールで `document.documentElement.scrollWidth <= window.innerWidth` が `true` (7) ホロじゃんで手入力 東東東南南南西西西123p9s+9s を計算すると「三風刻 2飜」が表示される (8) ダークテーマで、ドロップダウンを開いた選択肢一覧・「カスタム」表示・ローカル役ダイアログのラジオと説明がそれぞれ読める。確認後は自分で起動した preview のプロセスだけを終了する(他のプロセスは止めない)
+- [ ] AC-9 実画面(本番ビルド): `npm run build` の後 `npx vite preview --port 4197 --strictPort` を起動し、`http://localhost:4197/` を幅375pxで開いて設定画面へ。(1) ルール見出しの下のプリセット行に、左「段位戦ルール」、右「プリセット ▾」のボタンがあり、「段位戦ルールに戻す」ボタンが無い (2) 「プリセット」を押すとメニューがボタンの近くに開き、項目は「段位戦ルール」「ホロじゃん」の2つだけで、画面内に収まる (3) 「ホロじゃん」を選ぶとメニューが閉じ、左が「ホロじゃん」になる。「詳細設定」のアコーディオンを開くと切り上げ満貫オン・ローカル役「ホロじゃん」 (4) 詳細設定のローカル役を「なし」に変えると左が「カスタム」 (5) 「プリセット」から「段位戦ルール」を選ぶと左が「段位戦ルール」、切り上げ満貫オフ・ローカル役「なし」に戻る (6) ローカル役の行をタップするとダイアログにラジオ3つと説明 (7) コンソールで `document.documentElement.scrollWidth <= window.innerWidth` が `true` (8) ホロじゃんで手入力 東東東南南南西西西123p9s+9s を計算すると「三風刻 2飜」が表示される (9) ダークテーマで、プリセット行の文字とボタン・開いたメニューの項目・ローカル役ダイアログのラジオと説明がそれぞれ読める。(2)(3)(9) のいずれかが満たせず `Menu` の既存 props で直せない場合は、5.2.1 末尾のとおり設計差戻し。確認後は自分で起動した preview のプロセスだけを終了する(他のプロセスは止めない)
 - [ ] AC-10 バンドル: 製造担当が main 基準と変更後で `npm run build` し、設定画面チャンクの `gzip -9 -c <チャンク> | wc -c` の値を製造報告に記録する。検収担当は変更後のビルドで、設定画面チャンクを `grep -l "settings-preset-row" dist/assets/*.js` で特定して測り、製造報告の main 基準値との増分を記録する。サイズ超過のみでは不合格にしない(09号の予算は目標値扱い)
 - [ ] AC-11(#198 が先にマージされた場合のみ)`HOLOJAN_RULE.tenhoDoubleYakuman === 'by-winning-tile'` で、`rule-preset.test.ts` に一致テストがあり成功
 - [ ] AC-12 `git diff main --name-only --diff-filter=ACMR | grep -v "docs/design/issue-197-holojan-set.md" | xargs grep -nE "/Users/|/home/"` の出力が0件(0件のとき grep の終了コードは1で、これを合格とする)。本書は検査コマンド自身の文字列を含むため除外し、目視で実パスが無いことを確認する
@@ -241,11 +242,12 @@
 - 没案ドロップダウンの探索: `git log --all --oneline -S "md-outlined-select"` → セッションのチェックポイントに加え、通常コミット `b797ed4`(#40 ラッパー追加)・`3017ef9`(#40 設計書)・`86a2ef0`・`c401c5f`・`5c9c3a5`(#50)・`d2c8f97`(本書)がヒット。`git log --oneline -- src/ui/md/Select.tsx` → `b797ed4`。`grep -rln "md-outlined-select\|md-menu" src` → `src/ui/md/Select.tsx`・`Menu.tsx` ほか。`docs/design/issue-50-settings-screen.md` 17・72行に「Select は監修で廃止」の記録。ブランチ名に該当なし(`git branch -a`)
 - 三風刻の出典: `curl` で MediaWiki API(`action=query&prop=revisions&rvprop=ids|timestamp&titles=麻雀のローカル役`)→ revid `111594506`・timestamp `2026-11-01T00:28:47Z`。`action=raw` の三風刻の節の要点: 風牌4種のうち3種を刻子(槓子)にした副露可の2飜役であること、含まれている役牌とも複合すること、ダブ東+三風刻で満貫になる例
 - #198: `git show claude/issue-198-tenhou-double-865472:docs/design/issue-198-tenhou-double.md` で 2章・7章を確認
+- 部品選定: `sed -n 565,600p node_modules/@material/web/select/internal/select.js` → 項目選択時に `hasChanged` が真のときだけ `dispatchInteractionEvents()`(同値選択では change が出ない)。`grep -n "anchor\|open\|positioning\|md-menu" src/ui/md/Menu.tsx` → `anchor`・`open`・`positioning="popover"`。`grep -n "Menu" src/ui/screen/AppHeader.tsx src/ui/md/MdGallery.tsx` → AppHeader 89行で使用、MdGallery 174〜183行に見本
 - 375px でのメニュー表示・バンドル増分は未実測(AC-9・AC-10 で製造・検収時に確認)
 
 ## 11. 実挙動未確認の箇所
 
-- `md-outlined-select` を設定画面に置いたときの 375px での幅・メニュー位置、選択中の disabled option がフィールドに表示されるか。表示されない場合は 5.2 の代替手順(一時 option)に従い、それでも不可なら設計差戻し
+- 設定画面内での `md-menu`(popover)の表示位置・375px での収まり・ダークテーマでの配色。AC-9 で確認し、不可なら 5.2.1 末尾の条件で設計差戻し
 - 小四喜形・大四喜形で三風刻が落ちること(既存の役満優先処理に依存。AC-3 (f)(h) で確認)
 
 ## 12. 後続Issueへの引き継ぎ
@@ -255,8 +257,8 @@
 
 ## 13. 要ヒアリング事項・設計承認時の確認事項(統括担当経由)
 
-- U1〜U4: 回答済み(U1 併加・U2 ドロップダウン・U3 採用役の列挙・U4 画面に「ルール」を表示せず aria-label にだけ入れる)
+- U1〜U3: 回答済み(U1 併加・U2 ドロップダウン・U3 採用役の列挙)
+- プリセット行: 回答済み(オーナー判断 2026-12-03・首席経由。左に状態表示、右に「プリセット」のドロップダウン(2項目)、「カスタム」項目なし、戻すボタンなし。旧 U4 を置き換え)。部品は (b) メニューボタンを設計で選定(5.2.1)
 - 設計承認時にオーナーへ確認する【設計案】(モックは統括が作成):
-  - 「カスタム」を disabled の option として常に置く(5.2)
-  - 「段位戦ルールに戻す」ボタンを削除する(5.2)
   - HelpScreen の追記文言(5.1)
+  - ドロップダウンを (b) メニューボタン(`md-menu`)で作ること(見た目は MD3 のメニューボタン。select の枠付きフィールドではない)
