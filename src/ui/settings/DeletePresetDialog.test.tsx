@@ -75,9 +75,9 @@ describe('I113: DeletePresetDialog', () => {
     });
     expect(ids.size).toBe(3);
 
-    const deleteBtn = container.querySelector('md-filled-button') as
-      | (HTMLElement & { disabled?: boolean })
-      | null;
+    const deleteBtn = container.querySelector(
+      '.settings-preset-delete__confirm'
+    ) as (HTMLElement & { disabled?: boolean }) | null;
     expect(deleteBtn?.disabled).toBe(true);
   });
 
@@ -97,9 +97,9 @@ describe('I113: DeletePresetDialog', () => {
     const checkboxes = [
       ...container.querySelectorAll('md-checkbox')
     ] as (HTMLElement & { checked: boolean })[];
-    const deleteBtn = container.querySelector('md-filled-button') as
-      | (HTMLElement & { disabled?: boolean })
-      | null;
+    const deleteBtn = container.querySelector(
+      '.settings-preset-delete__confirm'
+    ) as (HTMLElement & { disabled?: boolean }) | null;
     expect(deleteBtn).not.toBeNull();
     if (!deleteBtn) return;
 
@@ -151,7 +151,9 @@ describe('I113: DeletePresetDialog', () => {
     });
     expect(first.checked).toBe(true);
 
-    const cancelBtn = container.querySelector('md-text-button') as HTMLElement;
+    const cancelBtn = container.querySelectorAll(
+      'md-text-button'
+    )[1] as HTMLElement;
     fireEvent.click(cancelBtn);
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onDelete).not.toHaveBeenCalled();
@@ -180,9 +182,28 @@ describe('I113: DeletePresetDialog', () => {
     for (const cb of checkboxes) {
       expect(cb.checked).toBe(false);
     }
-    const deleteBtn = container.querySelector('md-filled-button') as
-      | (HTMLElement & { disabled?: boolean })
-      | null;
+    const deleteBtn = container.querySelector(
+      '.settings-preset-delete__confirm'
+    ) as (HTMLElement & { disabled?: boolean }) | null;
     expect(deleteBtn?.disabled).toBe(true);
+  });
+
+  it('I113-DPD04: actions は「削除する」(text・confirm クラス)→「キャンセル」の順', () => {
+    const { container } = render(
+      <DeletePresetDialog
+        open={true}
+        presets={presets}
+        onDelete={() => {}}
+        onCancel={() => {}}
+        onClose={() => {}}
+        onClosed={() => {}}
+      />
+    );
+    const buttons = [...container.querySelectorAll('md-text-button')];
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]?.className).toContain('settings-preset-delete__confirm');
+    expect(buttons[0]?.textContent).toContain('削除する');
+    expect(buttons[1]?.textContent).toContain('キャンセル');
+    expect(container.querySelector('md-filled-button')).toBeNull();
   });
 });

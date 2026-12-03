@@ -49,15 +49,16 @@ export function DeletePresetDialog({
       onClosed={onClosed}
       actions={
         <>
-          <Button variant="text" onClick={onCancel}>
-            キャンセル
-          </Button>
           <Button
-            variant="filled"
+            variant="text"
+            className="settings-preset-delete__confirm"
             disabled={selectedNames.length === 0}
             onClick={() => onDelete(selectedNames)}
           >
             削除する
+          </Button>
+          <Button variant="text" onClick={onCancel}>
+            キャンセル
           </Button>
         </>
       }

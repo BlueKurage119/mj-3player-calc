@@ -76,6 +76,12 @@
   max-width: min(20rem, calc(100vw - 2rem));
 }
 
+.settings-preset-menu md-menu-item {
+  --md-menu-item-one-line-container-height: 2rem;
+  --md-menu-item-top-space: 4px;
+  --md-menu-item-bottom-space: 4px;
+}
+
 .settings-preset-menu md-menu-item > [slot="headline"] {
   display: block;
   /* メニューの幅から項目の左右の余白(1rem ずつ)を引いた幅。幅を明示しないと内容幅まで伸びて省略されない */
@@ -110,7 +116,25 @@
 }
 
 .settings-preset-delete__list {
-  gap: 0.5rem;
+  gap: 0;
+}
+
+.settings-preset-delete__list > .settings-dialog-option {
+  min-height: 2rem;
+  padding: 0;
+}
+
+.settings-preset-delete__list md-checkbox {
+  --md-checkbox-state-layer-size: 32px;
+}
+
+.settings-preset-delete__confirm {
+  --md-text-button-label-text-color: var(--md-sys-color-error);
+  --md-text-button-hover-label-text-color: var(--md-sys-color-error);
+  --md-text-button-focus-label-text-color: var(--md-sys-color-error);
+  --md-text-button-pressed-label-text-color: var(--md-sys-color-error);
+  --md-text-button-hover-state-layer-color: var(--md-sys-color-error);
+  --md-text-button-pressed-state-layer-color: var(--md-sys-color-error);
 }
 
 .settings-preset-delete__name {
