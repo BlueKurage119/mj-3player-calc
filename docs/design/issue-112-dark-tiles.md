@@ -9,6 +9,7 @@
 | 版 | 日付 | 内容 |
 | --- | --- | --- |
 | 初版 | 2026-12-03 | 新規作成 |
+| 第3版補6 | 2026-12-03 | 検収: 条件 8 の検査書式を実物の minify 形式に修正。3類の申し送りと SW 項目の実機確認を §4 に記録 |
 | 第3版補5 | 2026-12-03 | 検収の測定で、手牌カード内の選択の規則(Issue #89)が tile.css の明るくする規則を上書きしていると判明。main-screen.css に暗い牌用の上書きを追加(§2.7)。冒頭の状態行を更新 |
 | 第3版補4 | 2026-12-03 | UI 監修終了。暗い牌用の別の裏は作らず共通の裏(C 案)で確定。選択時の不透明度 0.24 も確定 |
 | 第3版補3 | 2026-12-03 | UI 監修(オーナー指示): 裏の色を橙から `#489da6`(C 案)に変更。「裏は明暗とも橙」の確定を覆す(§2.3・§5) |
@@ -250,7 +251,7 @@ export function useTileTheme(): TileThemeState & { setPreference(p: TileThemePre
 5. 【軽】`theme-config.test.ts` 等に次のテストがあり通る: `tileTheme` の無い v1 データ → `tileTheme` は既定値・`theme` は保存値のまま/不正値 → 既定値/`updateAppSettings({ theme })` の後も `tileTheme` が残る(逆も)/`resolveTileTheme` の 3×2 通り。
 6. 【軽】`tile-image.test.ts`・`Tile.test.tsx` に次のテストがあり通る: `tileImageOf(t)` と `tileImageOf(t, 'light')` が従来と同じ/`'dark'` で下地が `dark-Front`・図柄が `dark-` 付き・裏は明と同じ `Back`/Provider なしの `Tile` は明/`TileThemeContext` が `'dark'` なら `data-tile-theme="dark"` と dark の URL(明のときは属性なし)/`img` の `error` 発火で明の URL に切り替わる。
 7. 【重】`npm run build` 後、`ls dist/assets | grep -c '^dark-.*\.svg$'` が 29(`dark-Haku` は import されないため出力されない)、`ls dist/assets | grep '\.svg$' | grep -vc '^dark-'` が 30(明は従来どおり)。
-8. 【重】7 のビルドで (a) `grep -oE '"url": *"assets/dark-' dist/sw.js | wc -l` が 0(precache 一覧に暗が無い。書式は §1.3 の観察による。書式が違っていた場合は `url` キーの値に `assets/dark-` を含む要素が無いことを同等の方法で確認し、使ったコマンドを報告する) (b) `grep -c 'tiles-dark' dist/sw.js` が 1 以上 (c) `grep -oE '"url": *"assets/[^"]*\.svg"' dist/sw.js | wc -l` が 30(明の SVG) (d) `find dist/assets -maxdepth 1 -name '*.svg' ! -name 'dark-*.svg' -exec cat {} + | wc -c` ≤ 320,000 を記録する。
+8. 【重】7 のビルドで (a) `grep -oE 'url: *"assets/dark-' dist/sw.js | wc -l` が 0(precache 一覧に暗が無い。書式は §1.3 の観察による。書式が違っていた場合は `url` キーの値に `assets/dark-` を含む要素が無いことを同等の方法で確認し、使ったコマンドを報告する) (b) `grep -c 'tiles-dark' dist/sw.js` が 1 以上 (c) `grep -oE 'url: *"assets/[^"]*\.svg"' dist/sw.js | wc -l` が 30(明の SVG) (d) `find dist/assets -maxdepth 1 -name '*.svg' ! -name 'dark-*.svg' -exec cat {} + | wc -c` ≤ 320,000 を記録する。 (第3版補6)実物の `dist/sw.js` は minify 済みで、precache の書式は `{url:"assets/Ton-xxxx.svg",revision:null}`(引用符・空白なし)。上の `url: *` は空白の有無を吸収する。検収では実物の書式に合わせて判定し、使ったコマンドを報告する。
 9. 【重】初回 JS の合計を 09号の方法で実測し、基準値・実測値・増分・目標値(基準値+約 1,400 B)との差を報告に書く(超過は不合格にしない)。
 10. 【重】`npm run preview` で開き、一度再読み込みして SW が制御している状態(DevTools の Application → Service Workers で activated かつ制御中)にしてから、設定で牌を「暗」にすると、入力パレット・手牌・結果表示の牌が黒地の牌になり、アプリのテーマ(ライト/ダーク)を切り替えても牌は暗のまま。「自動」ではアプリのテーマに追従する。再読み込み後も選択が保持され、アプリのテーマ設定も消えていない。
 11. 【重】10 の状態で DevTools の Application → Cache Storage に `tiles-dark` があり、ダーク SVG(29 件)が入っている(SW 制御下での先読みで、牌を表示していない画面でも入っていること)。その後オフラインにして再読み込みしても暗の牌が表示される。
@@ -265,6 +266,9 @@ export function useTileTheme(): TileThemeState & { setPreference(p: TileThemePre
 - 上流の Regular を再取り込みする場合は `tiles:optimize` → `tiles:dark` の順。表に無い色が出たら生成が止まるので、変換表に追加する。
 - 牌の新しい表示箇所を作るときは `Tile` を使えば牌テーマに自動で従う。`tileImageOf` を直接使う箇所(共有画像のような画像生成)はテーマ引数を明示的に判断すること。
 - 「自動(反転)」(アプリがダークのとき白い牌)などの選択肢を足す場合は `TileThemePreference` と `resolveTileTheme` を拡張する。
+
+- 検収(2026-12-03)の3類の申し送り(オーナー判断で Issue 化はしない): (1) `Tile` の下地 `<img>` の `onError` を検査するテストが無い(ミューテーションで、下地 URL との比較を外しても全テストが通る=SURVIVED)。(2) `toDarkTileSvg` の `STYLE_ATTR_REGEX` は、引用符を含む `style` の値を途中で切る(現行の素材には該当なし)。(3) 初回 JS は目標(基準+1,400 B)を 77 B 超過(09号は目標値の運用のため記録のみ)。
+- 条件 10 の「SW 制御下」と条件 11(`tiles-dark` に 29 件、オフライン再読込)は、内蔵ブラウザペインで SW が登録できない(アプリ側の不具合ではなくペイン側の制約。最小の SW でも同じ TypeError)ため未検証。オーナーがマージ後に実機で確認する(オーナー判断 2026-12-03、C-02 の逆発注)。
 
 ## 5. 確定事項と未確定事項の一覧
 
