@@ -34,14 +34,15 @@ describe('D6-rule-groups (§4.3)', () => {
     ]);
   });
 
-  it('D6-rule-groups-subgroup: 役満グループに doubleYakuman が1項目含まれサブグループが無く、ローカルグループに localYakuSet がある', () => {
+  it('D6-rule-groups-subgroup: 役満グループに4項目が含まれサブグループが無く、ローカルグループに localYakuSet がある', () => {
     const yakumanGroup = DETAIL_RULE_GROUPS.find(g => g.id === 'yakuman');
     expect(yakumanGroup).toBeDefined();
     expect(yakumanGroup?.subgroups).toBeUndefined();
     expect(yakumanGroup?.keys).toEqual([
       'accumlatedYakuman',
       'multipleYakuman',
-      'doubleYakuman'
+      'doubleYakuman',
+      'tenhoDoubleYakuman'
     ]);
 
     const localGroup = DETAIL_RULE_GROUPS.find(g => g.id === 'local');

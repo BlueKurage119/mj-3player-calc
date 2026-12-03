@@ -5,7 +5,12 @@ import {
   type Meld,
   instantiateMeld
 } from './input';
-import { type Rule, redCountOf, usesLocalYaku } from './rule';
+import {
+  type Rule,
+  redCountOf,
+  usesLocalYaku,
+  usesTenhoMaxInterpretation
+} from './rule';
 import { calculateBasePoint, yakumanMultiplier } from './score';
 import { isDealer, type Table } from './table';
 import {
@@ -213,7 +218,11 @@ export const generateHora = (
             b => b.type === 'kotsu' || b.type === 'toitsu'
           )
         ) {
-          if (options.tenho && isDealer(table)) {
+          if (
+            options.tenho &&
+            isDealer(table) &&
+            usesTenhoMaxInterpretation(rule)
+          ) {
             yakuman.push({
               yakuman: {
                 type: 'yakuman',
@@ -346,7 +355,9 @@ export const generateHora = (
             cc[horaTile.n - 1]! -= 1;
 
             const isPureChuren =
-              (options.tenho && isDealer(table)) ||
+              (options.tenho &&
+                isDealer(table) &&
+                usesTenhoMaxInterpretation(rule)) ||
               (cc[0] === 3 &&
                 cc[1] === 1 &&
                 cc[2] === 1 &&
@@ -1201,6 +1212,7 @@ export const generateKokushiHora = (
 
   if (options.tenho) {
     if (isDealer(table)) {
+      const is13 = wait13 || usesTenhoMaxInterpretation(rule);
       return horaTiles.map(horaTile => ({
         type: 'kokushi' as const,
         by: 'tsumo' as const,
@@ -1208,8 +1220,8 @@ export const generateKokushiHora = (
         yaku: [
           {
             type: 'yakuman' as const,
-            name: 'kokushi-13' as const,
-            point: rule.doubleYakuman ? 2 : 1
+            name: is13 ? ('kokushi-13' as const) : ('kokushi' as const),
+            point: is13 && rule.doubleYakuman ? 2 : 1
           },
           {
             type: 'yakuman' as const,

@@ -31,6 +31,12 @@ export const DEFAULT_MULTIPLE_YAKUMAN = true;
 /** ダブル役満の所定値(mahjong-rules.md §3.3) */
 export const DEFAULT_DOUBLE_YAKUMAN = true;
 
+/** 天和時のダブル役満の判定方式(mahjong-rules.md §3.3) */
+export type TenhoDoubleYakuman = 'always' | 'by-winning-tile';
+
+/** 天和時のダブル役満の所定値(mahjong-rules.md §3.3) */
+export const DEFAULT_TENHO_DOUBLE_YAKUMAN: TenhoDoubleYakuman = 'always';
+
 /** 北の扱いの所定値(mahjong-rules.md §2) */
 export const DEFAULT_NORTH: Rule['north'] = 'nukidora';
 
@@ -74,6 +80,8 @@ export interface Rule {
   accumlatedYakuman: boolean;
   multipleYakuman: boolean;
   doubleYakuman: boolean;
+  /** 天和時のダブル役満の判定方式(§3.3) */
+  tenhoDoubleYakuman: TenhoDoubleYakuman;
   north: 'nukidora' | 'yakuhai';
   /** ツモ損: loss=ツモ損あり / north-split=北家分折半 / ron-split=ロン打点折半 */
   tsumoLoss: 'loss' | 'north-split' | 'ron-split';
@@ -156,6 +164,11 @@ export const usesLocalYaku = (
   rule.localYakuSet !== 'none' &&
   LOCAL_YAKU_SET_MEMBERS[rule.localYakuSet].includes(name);
 
+/** 親の天和で国士・九蓮・四暗刻を最大解釈するか */
+export const usesTenhoMaxInterpretation = (
+  rule: Pick<Rule, 'doubleYakuman' | 'tenhoDoubleYakuman'>
+): boolean => !rule.doubleYakuman || rule.tenhoDoubleYakuman === 'always';
+
 /** 牌の種類ごとの赤5の枚数。萬子・字牌は常に 0(5m は三麻に存在しない) */
 export const redCountOf = (
   red: RedDora,
@@ -178,6 +191,7 @@ export const DEFAULT_RULE: Readonly<Rule> = Object.freeze({
   accumlatedYakuman: DEFAULT_ACCUMLATED_YAKUMAN,
   multipleYakuman: DEFAULT_MULTIPLE_YAKUMAN,
   doubleYakuman: DEFAULT_DOUBLE_YAKUMAN,
+  tenhoDoubleYakuman: DEFAULT_TENHO_DOUBLE_YAKUMAN,
   north: DEFAULT_NORTH,
   tsumoLoss: DEFAULT_TSUMO_LOSS,
   localYakuSet: DEFAULT_LOCAL_YAKU_SET,
@@ -197,6 +211,7 @@ export const compareRules = (a: Rule, b: Rule) =>
   a.accumlatedYakuman === b.accumlatedYakuman &&
   a.multipleYakuman === b.multipleYakuman &&
   a.doubleYakuman === b.doubleYakuman &&
+  a.tenhoDoubleYakuman === b.tenhoDoubleYakuman &&
   a.north === b.north &&
   a.tsumoLoss === b.tsumoLoss &&
   a.localYakuSet === b.localYakuSet &&
@@ -220,6 +235,7 @@ const RULE_KEYS: readonly RuleIssueKey[] = [
   'accumlatedYakuman',
   'multipleYakuman',
   'doubleYakuman',
+  'tenhoDoubleYakuman',
   'north',
   'tsumoLoss',
   'localYakuSet',
@@ -327,6 +343,18 @@ export const validateRule = (rule: unknown): RuleIssue[] => {
     issues.push({
       key: 'doubleYakuman',
       message: 'ダブル役満の有無を真偽値で指定してください'
+    });
+  }
+
+  // tenhoDoubleYakuman
+  if (
+    r.tenhoDoubleYakuman !== 'always' &&
+    r.tenhoDoubleYakuman !== 'by-winning-tile'
+  ) {
+    issues.push({
+      key: 'tenhoDoubleYakuman',
+      message:
+        '天和時のダブル役満は「always」または「by-winning-tile」を指定してください'
     });
   }
 

@@ -74,6 +74,10 @@ describe('B3: ルールプリセット (B3-P01〜B3-P06)', () => {
       'doubleYakuman',
       { ...createDefaultRule(), doubleYakuman: !DEFAULT_DOUBLE_YAKUMAN }
     ],
+    [
+      'tenhoDoubleYakuman',
+      { ...createDefaultRule(), tenhoDoubleYakuman: 'by-winning-tile' }
+    ],
     ['north', { ...createDefaultRule(), north: 'yakuhai' }],
     ['tsumoLoss', { ...createDefaultRule(), tsumoLoss: 'north-split' }],
     ['localYakuSet', { ...createDefaultRule(), localYakuSet: 'ichibangai' }],
@@ -82,8 +86,8 @@ describe('B3: ルールプリセット (B3-P01〜B3-P06)', () => {
 
   test.each(cases)('B3-P04: %s', (key, rule) => {
     const defaultKeys = Object.keys(DEFAULT_RULE);
-    expect(defaultKeys).toHaveLength(14);
-    expect(cases).toHaveLength(14);
+    expect(defaultKeys).toHaveLength(15);
+    expect(cases).toHaveLength(15);
     expect(cases.map(([k]) => k).sort()).toEqual([...defaultKeys].sort());
     expect(rule[key]).not.toEqual(DEFAULT_RULE[key]);
     expect(findRulePreset(rule)).toBe('custom');
@@ -101,6 +105,7 @@ describe('B3: ルールプリセット (B3-P01〜B3-P06)', () => {
     expect(HOLOJAN_RULE).toEqual({
       ...DEFAULT_RULE,
       roundedMangan: true,
+      tenhoDoubleYakuman: 'by-winning-tile',
       localYakuSet: 'holojan'
     });
     expect(findRulePreset(HOLOJAN_RULE)).toBe('holojan');
@@ -108,6 +113,19 @@ describe('B3: ルールプリセット (B3-P01〜B3-P06)', () => {
       'custom'
     );
     expect(findRulePreset({ ...HOLOJAN_RULE, kuitan: false })).toBe('custom');
+    // 天和時のダブル役満だけ変えると custom、既定(always)のままのホロじゃんセットも custom
+    expect(
+      findRulePreset({ ...HOLOJAN_RULE, tenhoDoubleYakuman: 'always' })
+    ).toBe('custom');
+    // 雀魂・一番街ルールの天和項目の既定は always で、ホロじゃんとは差分になる
+    expect(DEFAULT_RULE.tenhoDoubleYakuman).toBe('always');
+    expect(HOLOJAN_RULE.tenhoDoubleYakuman).toBe('by-winning-tile');
+    expect(
+      findRulePreset({
+        ...createDefaultRule(),
+        tenhoDoubleYakuman: 'by-winning-tile'
+      })
+    ).toBe('custom');
   });
 
   test('B3-P05: 不変性', () => {

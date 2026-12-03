@@ -12,6 +12,7 @@ import {
 export type SelectRuleKey =
   | 'red'
   | 'doubleWindFu'
+  | 'tenhoDoubleYakuman'
   | 'north'
   | 'tsumoLoss'
   | 'localYakuSet';
@@ -148,6 +149,16 @@ export const RULE_ITEMS: readonly RuleItem[] = [
     kind: 'switch',
     label: 'ダブル役満',
     defaultValue: DEFAULT_RULE.doubleYakuman
+  },
+  {
+    key: 'tenhoDoubleYakuman',
+    kind: 'select',
+    label: '天和時のダブル役満',
+    options: [
+      { value: 'always', label: '最大解釈' },
+      { value: 'by-winning-tile', label: '和了牌' }
+    ],
+    defaultValue: DEFAULT_RULE.tenhoDoubleYakuman
   },
   {
     key: 'localYakuSet',

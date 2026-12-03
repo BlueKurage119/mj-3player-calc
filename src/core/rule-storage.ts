@@ -11,7 +11,7 @@ import {
 export const RULE_STORAGE_KEY = 'mj3calc.rule';
 
 /** 現行の保存形式の版。保存形式(Rule の項目構成)を非互換に変えたら上げる */
-export const RULE_STORAGE_VERSION = 2;
+export const RULE_STORAGE_VERSION = 3;
 
 /** 保存されるJSONの形 */
 export interface StoredRule {
@@ -60,7 +60,8 @@ const V1_DROPPED_KEYS = new Set([
   'pureChurenDoubleYakuman',
   'localYaku',
   'doubleYakuman',
-  'localYakuSet'
+  'localYakuSet',
+  'tenhoDoubleYakuman'
 ]);
 
 /** v1 保存形式のルールオブジェクトを v2 形式へ移行する純関数 */
@@ -93,6 +94,12 @@ export const migrateV1Rule = (
   return migrated;
 };
 
+/** v2 保存形式のルールオブジェクトを v3 形式へ移行する純関数 */
+export const migrateV2Rule = (
+  raw: Record<string, unknown>
+): Record<string, unknown> =>
+  'tenhoDoubleYakuman' in raw ? raw : { ...raw, tenhoDoubleYakuman: 'always' };
+
 export const serializeRule = (rule: Rule): string =>
   JSON.stringify({
     version: RULE_STORAGE_VERSION,
@@ -122,7 +129,11 @@ export const restoreRule = (raw: string | null): LoadedRule => {
   }
 
   const stored = parsed as Record<string, unknown>;
-  if (stored.version !== RULE_STORAGE_VERSION && stored.version !== 1) {
+  if (
+    stored.version !== RULE_STORAGE_VERSION &&
+    stored.version !== 1 &&
+    stored.version !== 2
+  ) {
     return createResetResult('version');
   }
 
@@ -135,7 +146,12 @@ export const restoreRule = (raw: string | null): LoadedRule => {
   }
 
   const rawRule = stored.rule as Record<string, unknown>;
-  const storedRule = stored.version === 1 ? migrateV1Rule(rawRule) : rawRule;
+  const storedRule =
+    stored.version === 1
+      ? migrateV2Rule(migrateV1Rule(rawRule))
+      : stored.version === 2
+        ? migrateV2Rule(rawRule)
+        : rawRule;
   const issues = validateRule(storedRule);
   const bad = new Set(issues.map(i => i.key));
   const keys = Object.keys(DEFAULT_RULE) as (keyof Rule)[];

@@ -17,10 +17,11 @@ export interface RulePreset {
   rule: Readonly<Rule>;
 }
 
-/** ホロじゃんルール (段位戦との差分: 切り上げ満貫あり・ローカル役ホロじゃんセット) */
+/** ホロじゃんルール (段位戦との差分: 切り上げ満貫あり・天和時のダブル役満は和了牌・ローカル役ホロじゃんセット) */
 export const HOLOJAN_RULE: Readonly<Rule> = Object.freeze({
   ...DEFAULT_RULE,
   roundedMangan: true,
+  tenhoDoubleYakuman: 'by-winning-tile',
   localYakuSet: 'holojan'
 });
 

@@ -12,7 +12,12 @@ import {
   TSUMO_LOSS_DESCRIPTIONS,
   ruleItemLabel
 } from './rule-help';
-import { choiceOptions, choiceValue, resolveChoice } from './settings-logic';
+import {
+  choiceOptions,
+  choiceValue,
+  isRuleItemDisabled,
+  resolveChoice
+} from './settings-logic';
 
 const DIALOG_CHOICE_DESCRIPTIONS: Partial<
   Record<SelectRuleItem['key'], Readonly<Record<string, string>>>
@@ -55,15 +60,28 @@ export function RuleItemRow({
         />
       );
     }
+    const disabled = isRuleItemDisabled(item.key, rule);
+    const baseOptions = choiceOptions(item);
+    const options = disabled
+      ? baseOptions.map(opt => ({ ...opt, disabled: true }))
+      : baseOptions;
     return (
       <div className="settings-row settings-row--choice">
         <div className="settings-row__label-group">
-          <span className="settings-row__label">{ruleItemLabel(item)}</span>
+          <span
+            className={
+              disabled
+                ? 'settings-row__label settings-row__label--disabled'
+                : 'settings-row__label'
+            }
+          >
+            {ruleItemLabel(item)}
+          </span>
           {helpElement}
         </div>
         <ConnectedButtonGroup<string>
           label={ruleItemLabel(item)}
-          options={choiceOptions(item)}
+          options={options}
           value={choiceValue(item, rule)}
           onValueChange={v => {
             const value = resolveChoice(item, v);

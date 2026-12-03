@@ -205,6 +205,10 @@
   color: var(--md-sys-color-on-surface);
 }
 
+.settings-row__label--disabled {
+  color: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
+}
+
 /* ツールチップ */
 .help-tooltip {
   position: relative;
