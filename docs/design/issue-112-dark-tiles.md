@@ -1,6 +1,6 @@
 # Issue #112 牌画像のダークテーマ(v2) 設計書
 
-- 状態: 第2版(独立レビュー反映・オーナー確定反映。設計承認前)
+- 状態: 第3版補5(設計承認済み 2026-12-03。UI 監修終了後の検収中)
 - 設計担当モデル: Claude Opus 5.5
 - 前提: [issue-41-tile-images.md](issue-41-tile-images.md)(C3)の §2・§4
 
@@ -9,6 +9,7 @@
 | 版 | 日付 | 内容 |
 | --- | --- | --- |
 | 初版 | 2026-12-03 | 新規作成 |
+| 第3版補5 | 2026-12-03 | 検収の測定で、手牌カード内の選択の規則(Issue #89)が tile.css の明るくする規則を上書きしていると判明。main-screen.css に暗い牌用の上書きを追加(§2.7)。冒頭の状態行を更新 |
 | 第3版補4 | 2026-12-03 | UI 監修終了。暗い牌用の別の裏は作らず共通の裏(C 案)で確定。選択時の不透明度 0.24 も確定 |
 | 第3版補3 | 2026-12-03 | UI 監修(オーナー指示): 裏の色を橙から `#489da6`(C 案)に変更。「裏は明暗とも橙」の確定を覆す(§2.3・§5) |
 | 第3版補2 | 2026-12-03 | UI 監修(オーナー指示): 手牌編集などで暗い牌を選択したときは、アプリのテーマによらず明るくする(§2.7)。混色比は問題なし(確定: 色 0.5・紺 0.8) |
@@ -214,6 +215,7 @@ export function useTileTheme(): TileThemeState & { setPreference(p: TileThemePre
 - 追加: `button.tile[data-tile-theme="dark"]::after { background: var(--md-sys-color-secondary-fixed); }`。不透明度(0.08/0.10)は共通。
 - 選定理由: 牌テーマはアプリのテーマと独立なので、アプリのテーマで明暗が反転するトークン(`inverse-surface` 等)は使えない。`*-fixed` 系はライト・ダークで同じ値(`secondary-fixed` は `tokens.css` 38・108 行目で確認)で明るい。【確定】(オーナー 2026-12-03): 色・不透明度は製造後にギャラリーで UI 監修して調整する。`secondary-fixed` はわずかに緑みがある。
 - **選択時の明るさ**【確定】(オーナー 2026-12-03 UI 監修): `button.tile[data-tile-theme="dark"][aria-pressed="true"]::after { opacity: 0.24; }` を足す。背景は上の `secondary-fixed`(明暗で同じ値)のままなので、アプリのテーマ(明/暗・ダイナミックカラー)によらず暗い牌が明るく見える。HEX は書かない(06 号)。不透明度 0.24 は初期値で、ホバー・押下(0.08/0.10)より大きい。選択はホバーより優先する(詳細度が上)。値は UI 監修で調整する。明の牌は従来どおり(選択は outline のみ)。
+- **手牌カード内の選択**(第3版補5。測定で発見): 手牌カードには Issue #89 の選択用の規則 `.hand-card__tiles button.tile[aria-pressed="true"]::after`(`src/ui/screen/main-screen.css`、`on-primary-fixed-variant`・不透明度 0.38 の暗色の重ね)があり、`tile.css` の規則より詳細度が高く、暗い牌では明るくならない(オーナー指示の「手牌編集で暗い牌を選択したとき」はこちら)。そこで同じファイルに、暗い牌(`[data-tile-theme="dark"]`)の選択を `secondary-fixed`・不透明度 0.24 に上書きする規則(通常・ホバー・フォーカス・押下の 4 状態)を足した。明の牌の選択は従来どおり。
 - 選択・フォーカスの `outline` は変えない(牌の外側に描くため牌の色に依存しない)。
 
 ### 2.8 設定 UI と確認用表示
@@ -252,7 +254,7 @@ export function useTileTheme(): TileThemeState & { setPreference(p: TileThemePre
 9. 【重】初回 JS の合計を 09号の方法で実測し、基準値・実測値・増分・目標値(基準値+約 1,400 B)との差を報告に書く(超過は不合格にしない)。
 10. 【重】`npm run preview` で開き、一度再読み込みして SW が制御している状態(DevTools の Application → Service Workers で activated かつ制御中)にしてから、設定で牌を「暗」にすると、入力パレット・手牌・結果表示の牌が黒地の牌になり、アプリのテーマ(ライト/ダーク)を切り替えても牌は暗のまま。「自動」ではアプリのテーマに追従する。再読み込み後も選択が保持され、アプリのテーマ設定も消えていない。
 11. 【重】10 の状態で DevTools の Application → Cache Storage に `tiles-dark` があり、ダーク SVG(29 件)が入っている(SW 制御下での先読みで、牌を表示していない画面でも入っていること)。その後オフラインにして再読み込みしても暗の牌が表示される。
-12. 【重】`npm run dev` で `?gallery=tiles` を開き(dev 専用)、明・暗の全牌と暗の状態バリエーションを目視し、暗の牌で (a) 筒子・索子・萬子・字牌の図柄が判別できる (b) 赤ドラ(赤 5 筒・赤 5 索)と通常の 5 が見分けられる (c) ホバー/押下で暗の牌が明るくなる、をスクリーンショットで報告する(見た目の良否は UI 監修でオーナーが判断。ここでは報告まで)。
+12. 【重】(第3版補5)暗い牌のとき、手牌カードで牌を選択(タップ)すると、選択した牌の `::after` が `secondary-fixed` の色・不透明度 0.24 になる(`getComputedStyle`。明の牌は `on-primary-fixed-variant`・0.38 のまま)。ギャラリーの暗の選択状態も 0.24 のこと。あわせて、`npm run dev` で `?gallery=tiles` を開き(dev 専用)、明・暗の全牌と暗の状態バリエーションを目視し、暗の牌で (a) 筒子・索子・萬子・字牌の図柄が判別できる (b) 赤ドラ(赤 5 筒・赤 5 索)と通常の 5 が見分けられる (c) ホバー/押下で暗の牌が明るくなる、をスクリーンショットで報告する(見た目の良否は UI 監修でオーナーが判断。ここでは報告まで)。
 13. 【重】共有画像を生成し、牌が明(白い牌)で描かれている(牌テーマを暗にしていても)。
 14. 【軽】`git diff main -U0 -- 'src/**/*.css' 'src/**/*.tsx' 'src/ui/tile/*.ts' | grep -E '^\+' | grep -v '^+++' | grep -nE '#[0-9a-fA-F]{3,8}([^0-9a-fA-F]|$)|rgba?\('` が 0 件(06号例外3。macOS の `git grep` では `\b` が効かないため使わない)。ヒットがコメント中の Issue 番号(`#112` 等)だけなら合格とし、その旨を報告する。`scripts/dark-tiles.ts` の HEX は対象外(生成スクリプトであり CSS・TSX ではない)。
 15. 【軽】(第3版補3)`grep -c 'fill="#489da6"' src/ui/tile/base/Back.svg` が 1、`git grep -ci fb923c -- src` が 0、`base/README.md`・`CREDITS.md` に `Back.svg` は色のみ変更と書かれている。あわせて、`CREDITS.md`(Workbox 追記を含む)・`base/README.md`・`assets-dark/README.md`・`README.md` に §2.9 の内容がある。`git diff main -- src/ui/license/license-data.ts` が空(素材名・CC0/MIT 表示が変わっていない)。ホームディレクトリ名・絶対パスが差分に無い(`git diff main -- . ':!docs/design/issue-112-dark-tiles.md' | grep -n '/Users/\|/home/'` が 0 件。本設計書はこの検査文字列自体を含むため除外し、本設計書はホームディレクトリ名を目視で確認する)。
