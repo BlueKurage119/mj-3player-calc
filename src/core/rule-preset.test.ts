@@ -106,19 +106,22 @@ describe('B3: ルールプリセット (B3-P01〜B3-P06)', () => {
   });
 
   test('I197-P01: HOLOJAN_RULE が仕様どおりの差分で、findRulePreset で holojan になり、1項目変更で custom になる', () => {
-    // 出典: Issue #197 のオーナー判断 (段位戦との差分は roundedMangan: true と localYakuSet: 'holojan' のみ)
+    // 出典: Issue #113 のオーナー判断 2026-12-03(#197 の差分を改訂)
     expect(HOLOJAN_RULE).toEqual({
       ...DEFAULT_RULE,
       roundedMangan: true,
-      tenhoDoubleYakuman: 'by-winning-tile',
-      localYakuSet: 'holojan'
+      tenhoDoubleYakuman: 'by-winning-tile'
     });
+    expect(HOLOJAN_RULE.localYakuSet).toBe('none');
     expect(findRulePreset(HOLOJAN_RULE)).toBe('holojan');
+    expect(findRulePreset({ ...HOLOJAN_RULE, localYakuSet: 'holojan' })).toBe(
+      'custom'
+    );
     expect(findRulePreset({ ...HOLOJAN_RULE, roundedMangan: false })).toBe(
       'custom'
     );
     expect(findRulePreset({ ...HOLOJAN_RULE, kuitan: false })).toBe('custom');
-    // 天和時のダブル役満だけ変えると custom、既定(always)のままのホロじゃんセットも custom
+    // 天和時のダブル役満だけ変えると custom
     expect(
       findRulePreset({ ...HOLOJAN_RULE, tenhoDoubleYakuman: 'always' })
     ).toBe('custom');

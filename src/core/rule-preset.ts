@@ -3,7 +3,7 @@
  *
  * 出典:
  * - docs/mahjong-rules.md 冒頭 (雀魂・一番街ルール(段位戦)の値は所定値)
- * - ホロじゃん: オーナー提供情報(公式照合未実施)。Issue #197
+ * - ホロじゃん: オーナー提供情報(公式照合未実施)。Issue #197(ローカル役は Issue #113 のオーナー判断 2026-12-03 でなしに改訂)
  */
 
 import { compareRules, DEFAULT_RULE, type Rule } from './rule';
@@ -17,12 +17,11 @@ export interface RulePreset {
   rule: Readonly<Rule>;
 }
 
-/** ホロじゃんルール (段位戦との差分: 切り上げ満貫あり・天和時のダブル役満は和了牌・ローカル役ホロじゃんセット) */
+/** ホロじゃんルール (段位戦との差分: 切り上げ満貫あり・天和時のダブル役満は和了牌) */
 export const HOLOJAN_RULE: Readonly<Rule> = Object.freeze({
   ...DEFAULT_RULE,
   roundedMangan: true,
-  tenhoDoubleYakuman: 'by-winning-tile',
-  localYakuSet: 'holojan'
+  tenhoDoubleYakuman: 'by-winning-tile'
 });
 
 export const RULE_PRESETS: readonly Readonly<RulePreset>[] = Object.freeze([
