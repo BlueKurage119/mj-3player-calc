@@ -528,3 +528,74 @@ describe('天和・地和 (A3-T1〜T3)', () => {
     expect([...new Set(yakuNames)].sort()).toEqual(['chiho', 'kokushi-13']);
   });
 });
+
+describe('I197: holojan の十三不搭・人和', () => {
+  // 出典: docs/mahjong-rules.md §4.2・§4.2.2 (ホロじゃんセット。Issue #197)
+  const holojanRule: Rule = {
+    ...rule,
+    roundedMangan: true,
+    localYakuSet: 'holojan'
+  };
+
+  test('I197-R01: holojan で十三不搭(天和入力)が成立する', () => {
+    const res = generateResult(
+      { round: 'east', seat: 'east', continue: 0, deposit: 0 },
+      {
+        hand: parseTiles('19m147p258s123455z'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      { ...defaultHandOptions, tenho: true },
+      holojanRule
+    );
+    expect(res?.type).toBe('hora-shanten');
+    if (res?.type !== 'hora-shanten' || res.info.type !== 'hora') {
+      throw new Error('not hora');
+    }
+    expect(res.info.hora).toHaveLength(1);
+    expect(res.info.hora[0]?.yaku).toEqual([
+      { type: 'yakuman', name: 'shisanputa', point: 1 }
+    ]);
+  });
+
+  test('I197-R02: holojan で国士無双形は国士優先で十三不搭にならない', () => {
+    const res = generateResult(
+      { round: 'east', seat: 'east', continue: 0, deposit: 0 },
+      {
+        hand: parseTiles('19m19p19s12345677z'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      { ...defaultHandOptions, tenho: true },
+      holojanRule
+    );
+    expect(res?.type).toBe('hora-shanten');
+    if (res?.type !== 'hora-shanten' || res.info.type !== 'hora') {
+      throw new Error('not hora');
+    }
+    const yakuNames = res.info.hora.flatMap(h => h.yaku.map(y => y.name));
+    expect([...new Set(yakuNames)].sort()).toEqual(['kokushi-13', 'tenho']);
+  });
+
+  test('I197-R03: holojan で子のロン時に人和が成立する', () => {
+    const res = generateResult(
+      { round: 'east', seat: 'south', continue: 0, deposit: 0 },
+      {
+        hand: parseTiles('234p567p345s678s9s'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      { ...defaultHandOptions, tenho: true },
+      holojanRule
+    );
+    expect(res?.type).toBe('hora-shanten');
+    if (res?.type !== 'hora-shanten' || res.info.type !== 'hora') {
+      throw new Error('not hora');
+    }
+    const ron = res.info.hora.find(h => h.by === 'ron');
+    expect(ron?.yaku).toEqual([{ type: 'yakuman', name: 'renho', point: 1 }]);
+  });
+});

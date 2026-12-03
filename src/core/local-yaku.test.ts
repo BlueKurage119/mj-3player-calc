@@ -129,6 +129,7 @@ const localYakuNames = new Set([
   'shiiaru-raotai',
   'uumensai',
   'sanrenko',
+  'sanpuko',
   'isshoku-sanjun',
   'renho',
   'surenko',
@@ -1918,8 +1919,8 @@ describe('I196: ダブル役満の統合と localYakuSet (I196-D01〜D06・I196-
     }
   );
 
-  test('I196-H01: localYakuSet=holojan のときは一番街セットのローカル役が付かない', () => {
-    // 出典: docs/mahjong-rules.md §4.2 (Issue #196: holojan の中身は #197 まで未実装)
+  test('I196-H01: localYakuSet=holojan のときは一番街セット固有のローカル役が付かない', () => {
+    // 出典: docs/mahjong-rules.md §4.2 (ホロじゃんセット)
     const ruleHolojan: Rule = { ...defaultRule, localYakuSet: 'holojan' };
 
     // 純正緑一色にならず通常の緑一色になる
@@ -1953,5 +1954,396 @@ describe('I196: ダブル役満の統合と localYakuSet (I196-D01〜D06・I196-
     );
     const ronTsubame = getHoraBy(resTsubame, parseSingleTile('9s'), 'ron');
     expect(ronTsubame.yaku).toEqual([]);
+  });
+});
+
+describe('I197: ホロじゃんセットと三風刻', () => {
+  const holojanRule: Rule = {
+    ...defaultRule,
+    roundedMangan: true,
+    localYakuSet: 'holojan',
+    openRiichi: false
+  };
+
+  // 出典: 役の成否・飜数は Issue #197 のオーナー判断(2026-12-02・12-03)、
+  // 三風刻と役牌の複合は Wikipedia「麻雀のローカル役」三風刻の節(oldid=111594506、2026-11-01 版)
+  test('I197-sanpuko-a: 東南西の3風刻で三風刻(2飜)と場風・自風が併加される', () => {
+    const res = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('111222333z123p9s'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      defaultOptions,
+      holojanRule
+    );
+    const ron = getHoraBy(res, parseSingleTile('9s'), 'ron');
+    expect(ron.yaku).toEqual([
+      { type: 'yaku', name: 'field-wind', han: 1 },
+      { type: 'yaku', name: 'seat-wind', han: 1 },
+      { type: 'yaku', name: 'chanta', han: 2 },
+      { type: 'yaku', name: 'sananko', han: 2 },
+      { type: 'yaku', name: 'sanpuko', han: 2 }
+    ]);
+  });
+
+  test('I197-sanpuko-b: 同手で localYakuSet が ichibangai と none のときは三風刻が付かない', () => {
+    for (const localYakuSet of ['ichibangai', 'none'] as const) {
+      const res = generateResult(
+        defaultTable,
+        {
+          hand: parseTiles('111222333z123p9s'),
+          melds: [],
+          dora: [],
+          nuki: 0
+        },
+        defaultOptions,
+        { ...holojanRule, localYakuSet }
+      );
+      const ron = getHoraBy(res, parseSingleTile('9s'), 'ron');
+      expect(ron.yaku).toEqual([
+        { type: 'yaku', name: 'field-wind', han: 1 },
+        { type: 'yaku', name: 'seat-wind', han: 1 },
+        { type: 'yaku', name: 'chanta', han: 2 },
+        { type: 'yaku', name: 'sananko', han: 2 }
+      ]);
+    }
+  });
+
+  test('I197-sanpuko-c: 手牌の北刻子を含めた3風刻(東南・手牌北)で北=nukidora でも三風刻が付く', () => {
+    const res = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('111222444z123p9s'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      defaultOptions,
+      { ...holojanRule, north: 'nukidora' }
+    );
+    const ron = getHoraBy(res, parseSingleTile('9s'), 'ron');
+    expect(ron.yaku).toEqual([
+      { type: 'yaku', name: 'field-wind', han: 1 },
+      { type: 'yaku', name: 'seat-wind', han: 1 },
+      { type: 'yaku', name: 'chanta', han: 2 },
+      { type: 'yaku', name: 'sananko', han: 2 },
+      { type: 'yaku', name: 'sanpuko', han: 2 }
+    ]);
+  });
+
+  test('I197-sanpuko-d: 抜き北3枚は風牌刻子に数えず三風刻が付かない', () => {
+    const res = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('111222z123456p9s'),
+        melds: [],
+        dora: [],
+        nuki: 3
+      },
+      defaultOptions,
+      { ...holojanRule, north: 'nukidora' }
+    );
+    const ron = getHoraBy(res, parseSingleTile('9s'), 'ron');
+    expect(ron.yaku).toEqual([
+      { type: 'yaku', name: 'field-wind', han: 1 },
+      { type: 'yaku', name: 'seat-wind', han: 1 },
+      { type: 'yaku', name: 'nuki-dora', han: 3 }
+    ]);
+  });
+
+  test('I197-sanpuko-e: 副露(東ポン)を含む3風刻でも喰い下がりなく三風刻2飜が付く', () => {
+    const res = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('222333z123p9s'),
+        melds: [{ type: 'pon', tile: parseSingleTile('1z') }],
+        dora: [],
+        nuki: 0
+      },
+      defaultOptions,
+      holojanRule
+    );
+    const ron = getHoraBy(res, parseSingleTile('9s'), 'ron');
+    expect(ron.yaku).toEqual([
+      { type: 'yaku', name: 'field-wind', han: 1 },
+      { type: 'yaku', name: 'seat-wind', han: 1 },
+      { type: 'yaku', name: 'chanta', han: 1 },
+      { type: 'yaku', name: 'sanpuko', han: 2 }
+    ]);
+  });
+
+  test('I197-sanpuko-f: 小四喜形では役満のみで三風刻が付かない', () => {
+    const res = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('111222333z44z12s'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      defaultOptions,
+      holojanRule
+    );
+    const ron = getHoraBy(res, parseSingleTile('3s'), 'ron');
+    expect(ron.yaku).toEqual([{ type: 'yakuman', name: 'shosushi', point: 1 }]);
+  });
+
+  test('I197-sanpuko-g: 北=yakuhai のとき三風刻と役牌：北がともに併加される', () => {
+    const res = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('111222444z123p9s'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      defaultOptions,
+      { ...holojanRule, north: 'yakuhai' }
+    );
+    const ron = getHoraBy(res, parseSingleTile('9s'), 'ron');
+    expect(ron.yaku).toEqual([
+      { type: 'yaku', name: 'field-wind', han: 1 },
+      { type: 'yaku', name: 'seat-wind', han: 1 },
+      { type: 'yaku', name: 'north', han: 1 },
+      { type: 'yaku', name: 'chanta', han: 2 },
+      { type: 'yaku', name: 'sananko', han: 2 },
+      { type: 'yaku', name: 'sanpuko', han: 2 }
+    ]);
+  });
+
+  test('I197-sanpuko-h: 大四喜形では役満のみで三風刻が付かない', () => {
+    const res = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('222333444z9p'),
+        melds: [{ type: 'pon', tile: parseSingleTile('1z') }],
+        dora: [],
+        nuki: 0
+      },
+      defaultOptions,
+      holojanRule
+    );
+    const ron = getHoraBy(res, parseSingleTile('9p'), 'ron');
+    expect(ron.yaku).toEqual([{ type: 'yakuman', name: 'daisushi', point: 2 }]);
+  });
+
+  test('I197-holojan-set: holojan で採用対象役が付き、採用対象外の役が付かない', () => {
+    // 出典: docs/mahjong-rules.md §4.2 (ホロじゃんセット。Issue #197)
+
+    // 付く: 三連刻
+    const resSanrenko = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('888p999p345s1m'),
+        melds: [{ type: 'pon', tile: parseSingleTile('7p') }],
+        dora: [],
+        nuki: 0
+      },
+      defaultOptions,
+      holojanRule
+    );
+    expect(getHoraBy(resSanrenko, parseSingleTile('1m'), 'ron').yaku).toEqual([
+      { type: 'yaku', name: 'sanrenko', han: 2 }
+    ]);
+
+    // 付く: 一色三順
+    const resIsshokuSanjun = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('222p333p44p567s99s'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      defaultOptions,
+      holojanRule
+    );
+    expect(
+      getHoraBy(resIsshokuSanjun, parseSingleTile('4p'), 'ron').yaku
+    ).toEqual([
+      { type: 'yaku', name: 'pinfu', han: 1 },
+      { type: 'yaku', name: 'isshoku-sanjun', han: 3 }
+    ]);
+
+    // 付く: 一色四順
+    const resIsshokuYonjun = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('2222p3333p444p99s'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      defaultOptions,
+      holojanRule
+    );
+    expect(
+      getHoraBy(resIsshokuYonjun, parseSingleTile('4p'), 'ron').yaku
+    ).toEqual([{ type: 'yakuman', name: 'isshoku-yonjun', point: 1 }]);
+
+    // 付く: 四連刻
+    const resSurenko = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('3z'),
+        melds: [
+          { type: 'pon', tile: parseSingleTile('2s') },
+          { type: 'pon', tile: parseSingleTile('3s') },
+          { type: 'pon', tile: parseSingleTile('4s') },
+          { type: 'kan', tile: parseSingleTile('5s'), closed: false }
+        ],
+        dora: [],
+        nuki: 0
+      },
+      defaultOptions,
+      holojanRule
+    );
+    expect(getHoraBy(resSurenko, parseSingleTile('3z'), 'ron').yaku).toEqual([
+      { type: 'yakuman', name: 'surenko', point: 1 }
+    ]);
+
+    // 付く: 大車輪
+    const resDaisharin = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('2233445566778p'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      defaultOptions,
+      holojanRule
+    );
+    const ronDaisharin = getHoraBy(resDaisharin, parseSingleTile('8p'), 'ron');
+    expect(ronDaisharin.yaku).toEqual([
+      { type: 'yakuman', name: 'daisharin', point: 1 }
+    ]);
+
+    // 付く: 大竹林
+    const resDaichikurin = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('2233445566778s'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      defaultOptions,
+      holojanRule
+    );
+    const ronDaichikurin = getHoraBy(
+      resDaichikurin,
+      parseSingleTile('8s'),
+      'ron'
+    );
+    expect(ronDaichikurin.yaku).toEqual([
+      { type: 'yakuman', name: 'daichikurin', point: 1 }
+    ]);
+
+    // 付かない: 燕返し
+    const resTsubame = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('234p567p345s678s9s'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      { ...defaultOptions, tsubameGaeshi: true },
+      holojanRule
+    );
+    expect(getHoraBy(resTsubame, parseSingleTile('9s'), 'ron').yaku).toEqual(
+      []
+    );
+
+    // 付かない: 槓振り
+    const resKanFuri = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('234p567p345s678s9s'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      { ...defaultOptions, kanFuri: true },
+      holojanRule
+    );
+    expect(getHoraBy(resKanFuri, parseSingleTile('9s'), 'ron').yaku).toEqual(
+      []
+    );
+
+    // 付かない: 五門斉
+    const resUumensai = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('111m234p456s333z5z'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      defaultOptions,
+      holojanRule
+    );
+    expect(getHoraBy(resUumensai, parseSingleTile('5z'), 'ron').yaku).toEqual(
+      []
+    );
+
+    // 付かない: 紅孔雀
+    const resBeniKujaku = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('777s999s7z'),
+        melds: [
+          { type: 'pon', tile: parseSingleTile('1s') },
+          { type: 'pon', tile: parseSingleTile('5s') }
+        ],
+        dora: [],
+        nuki: 0
+      },
+      defaultOptions,
+      holojanRule
+    );
+    expect(getHoraBy(resBeniKujaku, parseSingleTile('7z'), 'ron').yaku).toEqual(
+      [
+        { type: 'yaku', name: 'toitoi', han: 2 },
+        { type: 'yaku', name: 'honitsu', han: 2 }
+      ]
+    );
+
+    // 付かない: 大七星 (通常の字一色になる)
+    const resDaichisei = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('1122334455667z'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      defaultOptions,
+      holojanRule
+    );
+    expect(getHoraBy(resDaichisei, parseSingleTile('7z'), 'ron').yaku).toEqual([
+      { type: 'yakuman', name: 'tsuiso', point: 1 }
+    ]);
+
+    // 付かない: 石の上にも三年 (ダブル立直+河底のみ)
+    const resIshinoUe = generateResult(
+      defaultTable,
+      {
+        hand: parseTiles('234p567p345s678s9s'),
+        melds: [],
+        dora: [],
+        nuki: 0
+      },
+      { ...defaultOptions, riichi: 'double-riichi', haitei: true },
+      holojanRule
+    );
+    expect(getHoraBy(resIshinoUe, parseSingleTile('9s'), 'ron').yaku).toEqual([
+      { type: 'yaku', name: 'double-riichi', han: 2 },
+      { type: 'yaku', name: 'hotei', han: 1 }
+    ]);
   });
 });

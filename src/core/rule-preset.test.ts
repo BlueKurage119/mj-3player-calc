@@ -16,17 +16,20 @@ import {
   HONBA_POINT_STEP,
   type Rule
 } from './rule';
-import { findRulePreset, RULE_PRESETS } from './rule-preset';
+import { findRulePreset, HOLOJAN_RULE, RULE_PRESETS } from './rule-preset';
 
 describe('B3: ルールプリセット (B3-P01〜B3-P06)', () => {
   test('B3-P01: RULE_PRESETS の構成', () => {
-    expect(RULE_PRESETS).toHaveLength(1);
+    expect(RULE_PRESETS).toHaveLength(2);
     expect(RULE_PRESETS[0]?.id).toBe('ranked');
-    expect(RULE_PRESETS[0]?.name).toBe('段位戦ルール');
+    expect(RULE_PRESETS[0]?.name).toBe('雀魂・一番街ルール');
+    expect(RULE_PRESETS[1]?.id).toBe('holojan');
+    expect(RULE_PRESETS[1]?.name).toBe('ホロじゃんルール');
   });
 
-  test('B3-P02: 段位戦ルールが DEFAULT_RULE を参照', () => {
+  test('B3-P02: 雀魂・一番街ルールが DEFAULT_RULE を参照、ホロじゃんルールが HOLOJAN_RULE を参照', () => {
     expect(RULE_PRESETS[0]?.rule).toBe(DEFAULT_RULE);
+    expect(RULE_PRESETS[1]?.rule).toBe(HOLOJAN_RULE);
   });
 
   test('B3-P03: 既定ルールの判定', () => {
@@ -93,9 +96,25 @@ describe('B3: ルールプリセット (B3-P01〜B3-P06)', () => {
     ).toBe('custom');
   });
 
+  test('I197-P01: HOLOJAN_RULE が仕様どおりの差分で、findRulePreset で holojan になり、1項目変更で custom になる', () => {
+    // 出典: Issue #197 のオーナー判断 (段位戦との差分は roundedMangan: true と localYakuSet: 'holojan' のみ)
+    expect(HOLOJAN_RULE).toEqual({
+      ...DEFAULT_RULE,
+      roundedMangan: true,
+      localYakuSet: 'holojan'
+    });
+    expect(findRulePreset(HOLOJAN_RULE)).toBe('holojan');
+    expect(findRulePreset({ ...HOLOJAN_RULE, roundedMangan: false })).toBe(
+      'custom'
+    );
+    expect(findRulePreset({ ...HOLOJAN_RULE, kuitan: false })).toBe('custom');
+  });
+
   test('B3-P05: 不変性', () => {
     expect(Object.isFrozen(RULE_PRESETS)).toBe(true);
     expect(Object.isFrozen(RULE_PRESETS[0])).toBe(true);
+    expect(Object.isFrozen(RULE_PRESETS[1])).toBe(true);
+    expect(Object.isFrozen(HOLOJAN_RULE)).toBe(true);
   });
 
   test('B3-P06: 引数を変更しない', () => {

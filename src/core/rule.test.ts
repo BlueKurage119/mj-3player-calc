@@ -22,13 +22,15 @@ import {
   HONBA_POINT_MIN,
   HONBA_POINT_STEP,
   LOCAL_YAKU_SETS,
+  LOCAL_YAKU_SET_MEMBERS,
+  type LocalYakuName,
   type Rule,
   type RuleIssueKey,
   compareRules,
   createDefaultRule,
   isValidRule,
   redCountOf,
-  usesIchibangaiYaku,
+  usesLocalYaku,
   validateRule
 } from './rule';
 import { RULE_ITEMS } from './rule-items';
@@ -210,13 +212,7 @@ describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
     expect(itemKeys.slice().sort()).toEqual([...ALL_RULE_KEYS].sort());
 
     for (const item of RULE_ITEMS) {
-      if (item.key === 'localYakuSet') {
-        expect(item.defaultValue).toBe(
-          DEFAULT_RULE.localYakuSet === 'ichibangai'
-        );
-      } else {
-        expect(item.defaultValue).toBe(DEFAULT_RULE[item.key]);
-      }
+      expect(item.defaultValue).toBe(DEFAULT_RULE[item.key]);
       if (item.key === 'honbaPoint' && item.kind === 'number') {
         expect(item.min).toBe(HONBA_POINT_MIN);
         expect(item.max).toBe(HONBA_POINT_MAX);
@@ -243,11 +239,56 @@ describe('B1: ルール項目の拡張 (B1-R01〜B1-R09)', () => {
 });
 
 describe('I196: ルール項目の縮退 (I196-R01〜R03)', () => {
-  test('I196-R01: LOCAL_YAKU_SETS と usesIchibangaiYaku が仕様どおりに動作する', () => {
+  test('I196-R01: LOCAL_YAKU_SETS と usesLocalYaku が仕様どおりに動作する', () => {
     expect(LOCAL_YAKU_SETS).toEqual(['none', 'ichibangai', 'holojan']);
-    expect(usesIchibangaiYaku({ localYakuSet: 'ichibangai' })).toBe(true);
-    expect(usesIchibangaiYaku({ localYakuSet: 'none' })).toBe(false);
-    expect(usesIchibangaiYaku({ localYakuSet: 'holojan' })).toBe(false);
+    expect(LOCAL_YAKU_SET_MEMBERS.ichibangai).toHaveLength(21);
+    expect(LOCAL_YAKU_SET_MEMBERS.holojan).toHaveLength(9);
+
+    const allYakuNames: readonly LocalYakuName[] = [
+      'tsubame-gaeshi',
+      'kan-furi',
+      'toiputao',
+      'shiiaru-raotai',
+      'uumensai',
+      'sanrenko',
+      'sanpuko',
+      'isshoku-sanjun',
+      'renho',
+      'surenko',
+      'isshoku-yonjun',
+      'beni-kujaku',
+      'koitten',
+      'kokuiso',
+      'daisharin',
+      'daichikurin',
+      'ishino-ue',
+      'shisanputa',
+      'kinmonkyo',
+      'tohoku-shinkansen',
+      'junsei-ryuiso',
+      'daichisei'
+    ];
+    const holojanSet = new Set<LocalYakuName>([
+      'sanrenko',
+      'sanpuko',
+      'isshoku-sanjun',
+      'isshoku-yonjun',
+      'surenko',
+      'renho',
+      'daisharin',
+      'daichikurin',
+      'shisanputa'
+    ]);
+
+    for (const name of allYakuNames) {
+      expect(usesLocalYaku({ localYakuSet: 'none' }, name)).toBe(false);
+      expect(usesLocalYaku({ localYakuSet: 'ichibangai' }, name)).toBe(
+        name !== 'sanpuko'
+      );
+      expect(usesLocalYaku({ localYakuSet: 'holojan' }, name)).toBe(
+        holojanSet.has(name)
+      );
+    }
   });
 
   test('I196-R02: validateRule は localYakuSet の全3値を通し、未知キー(旧キー等)を無視する', () => {
