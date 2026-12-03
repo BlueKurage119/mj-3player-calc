@@ -2,8 +2,7 @@ import { DEFAULT_RULE, type Rule } from '../../core/rule';
 import {
   type NumberRuleItem,
   RULE_ITEMS,
-  type SelectRuleItem,
-  type SwitchRuleKey
+  type SelectRuleItem
 } from '../../core/rule-items';
 import { type RuleStorage, saveRule } from '../../core/rule-storage';
 import type { ConnectedOption } from '../expressive/connected-logic';
@@ -120,23 +119,4 @@ export function resolveChoice(
 export function currentChoiceLabel(item: SelectRuleItem, rule: Rule): string {
   const current = choiceValue(item, rule);
   return item.options.find(opt => String(opt.value) === current)?.label ?? '';
-}
-
-/** スイッチ項目の表示上の選択状態を返す(localYakuSet は ichibangai のときのみオン) */
-export function switchSelected(key: SwitchRuleKey, rule: Rule): boolean {
-  if (key === 'localYakuSet') {
-    return rule.localYakuSet === 'ichibangai';
-  }
-  return rule[key];
-}
-
-/** スイッチ操作のオン・オフを Rule の値へ変換する */
-export function switchRuleValue(
-  key: SwitchRuleKey,
-  checked: boolean
-): Rule[SwitchRuleKey] {
-  if (key === 'localYakuSet') {
-    return checked ? 'ichibangai' : 'none';
-  }
-  return checked;
 }

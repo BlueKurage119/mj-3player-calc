@@ -22,7 +22,7 @@ const TSUMO_LOSS_LABELS: Partial<Record<Rule['tsumoLoss'], string>> = {
 
 /**
  * 計算の前提カードに表示するルールのピルを出力順(赤 → ツモ損 → 共通役牌)で返す(Issue 190)。
- * 所定値の基準は DEFAULT_RULE。段位戦ルールとの差分の項目・一発・オープン立直・本場・供託は出さない。
+ * 所定値の基準は DEFAULT_RULE。雀魂・一番街ルールとの差分の項目・一発・オープン立直・本場・供託は出さない。
  */
 export function premiseRuleLabels(rule: Rule): PremiseRuleLabel[] {
   const labels: PremiseRuleLabel[] = [

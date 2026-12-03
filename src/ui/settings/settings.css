@@ -66,7 +66,11 @@
   color: var(--md-sys-color-on-surface);
 }
 
-.settings-preset-row__reset-btn {
+.settings-preset-row__menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 3rem;
   background: transparent;
   border: none;
   color: var(--md-sys-color-primary);
@@ -76,11 +80,7 @@
   cursor: pointer;
   padding: 0.5rem 0.75rem;
   border-radius: var(--md-sys-shape-corner-full);
-}
-
-.settings-preset-row__reset-btn:disabled {
-  color: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
-  cursor: default;
+  white-space: nowrap;
 }
 
 .settings-rules-group {
@@ -151,6 +151,10 @@
   min-height: 3rem;
   padding: 0.5rem 0;
   cursor: pointer;
+}
+
+.settings-dialog-option > :first-child {
+  flex-shrink: 0;
 }
 
 .settings-dialog-option__text {

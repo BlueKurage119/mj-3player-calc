@@ -1,19 +1,25 @@
 import type React from 'react';
 import type { Rule } from '../../core/rule';
-import type { RuleItem } from '../../core/rule-items';
+import type { RuleItem, SelectRuleItem } from '../../core/rule-items';
 import { ConnectedButtonGroup } from '../expressive/ConnectedButtonGroup';
 import { Switch } from '../md';
+import { ChoiceDialogRow } from './ChoiceDialogRow';
 import { HelpTooltip } from './HelpTooltip';
 import { PointField } from './PointField';
-import { TsumoLossRow } from './TsumoLossRow';
-import { RULE_HELP_TEXTS, ruleItemLabel } from './rule-help';
 import {
-  choiceOptions,
-  choiceValue,
-  resolveChoice,
-  switchRuleValue,
-  switchSelected
-} from './settings-logic';
+  LOCAL_YAKU_SET_DESCRIPTIONS,
+  RULE_HELP_TEXTS,
+  TSUMO_LOSS_DESCRIPTIONS,
+  ruleItemLabel
+} from './rule-help';
+import { choiceOptions, choiceValue, resolveChoice } from './settings-logic';
+
+const DIALOG_CHOICE_DESCRIPTIONS: Partial<
+  Record<SelectRuleItem['key'], Readonly<Record<string, string>>>
+> = {
+  tsumoLoss: TSUMO_LOSS_DESCRIPTIONS,
+  localYakuSet: LOCAL_YAKU_SET_DESCRIPTIONS
+};
 
 export interface RuleItemRowProps {
   item: RuleItem;
@@ -36,13 +42,15 @@ export function RuleItemRow({
   ) : null;
 
   if (item.kind === 'select') {
-    if (item.key === 'tsumoLoss') {
+    const descriptions = DIALOG_CHOICE_DESCRIPTIONS[item.key];
+    if (descriptions) {
       return (
-        <TsumoLossRow
+        <ChoiceDialogRow
           item={item}
           rule={rule}
+          descriptions={descriptions}
           onChange={value => {
-            onRuleValueChange(item.key, value);
+            onRuleValueChange(item.key, value as Rule[typeof item.key]);
           }}
         />
       );
@@ -77,9 +85,9 @@ export function RuleItemRow({
         </div>
         <Switch
           label={ruleItemLabel(item)}
-          selected={switchSelected(item.key, rule)}
+          selected={rule[item.key]}
           onSelectedChange={checked => {
-            onRuleValueChange(item.key, switchRuleValue(item.key, checked));
+            onRuleValueChange(item.key, checked);
           }}
         />
       </div>
