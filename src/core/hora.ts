@@ -5,7 +5,7 @@ import {
   type Meld,
   instantiateMeld
 } from './input';
-import { type Rule, redCountOf, usesIchibangaiYaku } from './rule';
+import { type Rule, redCountOf, usesLocalYaku } from './rule';
 import { calculateBasePoint, yakumanMultiplier } from './score';
 import { isDealer, type Table } from './table';
 import {
@@ -447,7 +447,7 @@ export const generateHora = (
             ]
           };
 
-          if (usesIchibangaiYaku(rule)) {
+          if (usesLocalYaku(rule, 'renho')) {
             const ronHora: MentsuHora = {
               type: 'mentsu',
               by: 'ron',
@@ -998,7 +998,7 @@ export const generateChitoitsuHora = (
           }
         ]
       };
-      if (usesIchibangaiYaku(rule)) {
+      if (usesLocalYaku(rule, 'renho')) {
         const ronHora: Hora = {
           type: 'chitoitsu',
           by: 'ron',
@@ -1240,7 +1240,7 @@ export const generateKokushiHora = (
       ]
     }));
 
-    if (usesIchibangaiYaku(rule)) {
+    if (usesLocalYaku(rule, 'renho')) {
       const ronHoras = horaTiles.map(horaTile => ({
         type: 'kokushi' as const,
         by: 'ron' as const,

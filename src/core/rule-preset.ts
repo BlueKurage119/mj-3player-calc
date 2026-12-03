@@ -1,12 +1,14 @@
 /**
  * ルールプリセット定義と一致判定
  *
- * 出典: docs/mahjong-rules.md 冒頭 (段位戦ルールの値は所定値)
+ * 出典:
+ * - docs/mahjong-rules.md 冒頭 (雀魂・一番街ルール(段位戦)の値は所定値)
+ * - ホロじゃん: オーナー提供情報(公式照合未実施)。Issue #197
  */
 
 import { compareRules, DEFAULT_RULE, type Rule } from './rule';
 
-export type RulePresetId = 'ranked';
+export type RulePresetId = 'ranked' | 'holojan';
 
 export interface RulePreset {
   id: RulePresetId;
@@ -15,11 +17,23 @@ export interface RulePreset {
   rule: Readonly<Rule>;
 }
 
+/** ホロじゃんルール (段位戦との差分: 切り上げ満貫あり・ローカル役ホロじゃんセット) */
+export const HOLOJAN_RULE: Readonly<Rule> = Object.freeze({
+  ...DEFAULT_RULE,
+  roundedMangan: true,
+  localYakuSet: 'holojan'
+});
+
 export const RULE_PRESETS: readonly Readonly<RulePreset>[] = Object.freeze([
   Object.freeze({
     id: 'ranked',
-    name: '段位戦ルール',
+    name: '雀魂・一番街ルール',
     rule: DEFAULT_RULE
+  }),
+  Object.freeze({
+    id: 'holojan',
+    name: 'ホロじゃんルール',
+    rule: HOLOJAN_RULE
   })
 ]);
 

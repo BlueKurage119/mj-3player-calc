@@ -9,9 +9,14 @@ import {
   type Rule
 } from './rule';
 
-export type SelectRuleKey = 'red' | 'doubleWindFu' | 'north' | 'tsumoLoss';
+export type SelectRuleKey =
+  | 'red'
+  | 'doubleWindFu'
+  | 'north'
+  | 'tsumoLoss'
+  | 'localYakuSet';
 export type NumberRuleKey = 'honbaPoint' | 'depositPoint';
-/** 残り8項目(boolean 7項目と、スイッチで操作する localYakuSet) */
+/** 残り7項目(boolean) */
 export type SwitchRuleKey = Exclude<keyof Rule, SelectRuleKey | NumberRuleKey>;
 
 /** K ごとに options[].value と defaultValue を Rule[K] に結びつける写像型 */
@@ -146,9 +151,14 @@ export const RULE_ITEMS: readonly RuleItem[] = [
   },
   {
     key: 'localYakuSet',
-    kind: 'switch',
+    kind: 'select',
     label: 'ローカル役',
-    defaultValue: DEFAULT_RULE.localYakuSet === 'ichibangai'
+    options: [
+      { value: 'none', label: 'なし' },
+      { value: 'ichibangai', label: '一番街' },
+      { value: 'holojan', label: 'ホロじゃん' }
+    ],
+    defaultValue: DEFAULT_RULE.localYakuSet
   },
   {
     key: 'openRiichi',
