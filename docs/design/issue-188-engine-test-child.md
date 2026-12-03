@@ -2,7 +2,7 @@
 
 - 対象Issue: #188「engine.test の F31-A5d-ref-28p12377s が3並列で上限30秒に近い」
 - 状態: 設計完了(設計承認待ち)
-- 改訂: 第3版(第2版で Q1〜Q3 のオーナー回答を §1.2 に反映。第3版で独立レビュー(AGY Neon)の指摘 #1〜#12 を反映)
+- 改訂: 第4版(第4版で AC5 の合格基準をオーナー判断(2026-12-03)により改訂。第2版で Q1〜Q3 のオーナー回答を §1.2 に反映。第3版で独立レビュー(AGY Neon)の指摘 #1〜#12 を反映)
 - 設計担当モデル: Claude Opus 5.5
 
 ## 1. 参照資料と確定事項
@@ -24,6 +24,7 @@
 4. (Q1 回答)共通化は案A: 子プロセス起動の部品を新設し、`monte-carlo.test.ts` は変更しない。
 5. (Q2 回答)3並列の判定は、`F31-A5d-ref-28p12377s` を除く他テストの duration 最大が 30 秒以内で、`Timeout calling`・`Unhandled Error` がないこと。当該テストの時間は記録のみ。
 6. (Q3 回答)子から受け取った `res` の全数値が有限であることを前提検査(`Error` を投げる。`expect` は足さない)として入れる。
+7. (AC5 基準変更)オーナー判断 2026-12-03: AC5 の合格基準を「変更前(origin/main)より悪化しない」かつ「当該テストが worker を塞がない(それを除く他テストの duration 最大が 30000 ms 以下)」に改める。3並列の `onTaskUpdate` Timeout は変更前からある問題で本Issueでは根絶しないため、「Timeout なし」は合格基準から外し、有無は記録する(根絶は別Issue)。
 
 ### 1.3 設計判断と根拠
 
@@ -202,16 +203,28 @@ const expectMatchesReferenceInChild = async (input: Input, T: number, opts: Engi
   done; wait; uptime
   ```
 
-  合格条件:
-  1. 9本ともログの末尾が `rc=0` で、ログに `Unhandled Error`・`Timeout calling`・`FAIL` を含まないこと。
-  2. 9本の JSON の `testResults[]` のうち `name` が `src/engine/engine.test.ts` で終わるものについて、`assertionResults[]` の `duration` を集計する。`title.startsWith('F31-A5d-ref-28p12377s:')` のものを除いた最大が 30000 ms 以下であること。最大値とテスト名、および除いたテスト自体の duration の最大値を記録する(当該テストは記録のみで合否に使わない。確定事項5)。
-  3. 各回のロードアベレージ(`uptime`)を記録する。
+  合格条件(確定事項7):
+  1. 9本それぞれの終了コード(`rc=`)と、`Unhandled Error`・`Timeout calling`・`FAIL` の有無を記録する(合否には使わない)。
+  2. 9本の JSON の `testResults[]` のうち `name` が `src/engine/engine.test.ts` で終わるものについて、`assertionResults[]` の `duration` を集計する。`title.startsWith('F31-A5d-ref-28p12377s:')` のものを除いた最大が 30000 ms 以下であること(当該テストが worker を塞がない)。最大値とテスト名、および除いたテスト自体の duration の最大値を記録する。
+  3. 変更前より悪化しないこと: 失敗本数(Timeout 等で `rc≠0` の本数)の割合が、変更前(origin/main)の対照測定以下であること。
+  4. 各回のロードアベレージ(`uptime`)を記録する。
+
+  判定記録(2026-12-03。既存の3測定で判定し、追加測定はしない。生ログは共有ノートの `issue-188-logs/`・`issue-188-logs-retake/`・`issue-188-logs-baseline/`):
+
+  | 測定 | 失敗本数 | 他テスト最大 | 当該テスト |
+  | --- | --- | --- | --- |
+  | 変更後・初回(19:14〜19:22) | 3/9(回1の3本が `Timeout calling "onTaskUpdate"`。うち1本は D1-11a も失敗) | 26.4 s | 44〜53 s |
+  | 変更後・取り直し(19:38〜19:45。回1開始前 load 12.9) | 3/9(回1の3本が Timeout) | 23.8 s | 44〜48 s |
+  | 変更前 origin/main 4a5d113(19:49〜19:57) | 5/9(回1の2本・回2の3本が Timeout。回1は #112 のビルドが重なり、開始前 load 1分平均28・5分平均98) | 24.0 s | — |
+
+  変更後 6/18 ≦ 変更前 5/9、他テスト最大 26.4 s ≦ 30 s で、2・3 を満たす。件数が少なく有意差は言えない。3並列の全スイート自体が load 130〜200 を作り親プロセスの応答が遅れることが Timeout の原因と読まれ、子プロセス化では消えない(#207)。
 - **I188-AC6(バンドル)**: `npm run build` が成功し、`grep -rl -E "reference-match|child-process|computeReference" dist/` の出力が空であること。
 - **I188-AC7(`test:engine-mc` の回帰)**: `npm run test:engine-mc > "$TMPDIR/i188-mc.log" 2>&1` が終了コード 0 で、`Tests  4 passed (4)` を含み、`Errors`・`Timeout calling` を含まないこと。`sed 's/\x1b\[[0-9;]*m//g' "$TMPDIR/i188-mc.log" | grep -E "^MC " | LC_ALL=C sort | shasum -a 256` と行数(36)、`grep -E "^\| C-0"` で同じ処理をした値を記録する。#146 当時(main 8b0c83e)の値は前者 `3a5fba76970e14f7a89be5cd6cf68f3896f942b2e5e5d8632e404ff8839d38d5`・後者 `71d136080da703f7f481d33cf8534a4e92debf076e46b30739568dcb111fc98b` だが、現在の origin/main では検収で取り直した値と比べる(一時 worktree 等で origin/main を用意して同じコマンドを実行)。一致しないときは違う行を報告する。あわせて `git diff --name-only origin/main...HEAD -- 'src/engine/monte-carlo*'` が空であること。
 - **I188-AC8(後始末)**: `rm -rf "$TMPDIR"/i188-* "${TMPDIR:-/tmp}"/eng188-*` で一時ファイルを削除し(AC2-1 で作った一時 worktree も `git worktree remove` で除去)、製造のコミット後に `git status --porcelain` が空であること。
 
 ## 5. 後続Issueへの引き継ぎ
 
+- 3並列のテスト実行で vitest の `onTaskUpdate` タイムアウトが出る問題は #207 で扱う(確定事項7・I188-AC5 の判定記録)。
 - `monte-carlo.test.ts` の `runInChild` を `child-process.test-util.ts` に寄せるかは、必要になれば別Issueとする(本Issueは案A)。
 - 他の重い同期テスト(`F31-A5d-ref-34467s12z` 等)が同じ症状を出したら、`a5dCases` の `inChild` を `true` にするだけで移せる(本Issueでは変えない)。
 
@@ -221,6 +234,7 @@ const expectMatchesReferenceInChild = async (input: Input, T: number, opts: Engi
 - **3並列での子の時間**: 計算自体は CPU を使うので、負荷が重なれば子の実行時間は伸びる。子プロセス化で防げるのは「vitest worker のイベントループが塞がれて `onTaskUpdate` がタイムアウトする」ことであり、テストの壁時計時間ではない(判定は確定事項5)。
 - **JSON 往復**: 依頼側は D5、結果側は D4 と確定事項6(`res`・`ref` の全数値の有限性検査)で守る。
 - **`node:*` の import と型**: `engine.test.ts` に `node:util`(`isDeepStrictEqual`)・`node:path` を足す。既存の `monte-carlo.test.ts` も通常の `node:*` の import で型検査を通っているため同じく通る想定(実挙動未確認)。型エラーが出たら `tsconfig` の `types` を確認して報告し、設計に戻す。
+- **3並列の `onTaskUpdate` Timeout**: 変更前から存在し、本Issueでは根絶していない(#207 で扱う。確定事項7)。
 - **子プロセスのタイムアウト・孤児**: 既存の `runInChild` と同じく対応しない。子がハングした場合は vitest の期限(600000 ms)で失敗し、子プロセスが残り得る。
 - **red の改変箇所**: AC3 の改変は子側に入れる。`checkAgainstReference` 自体を壊す red は、同期版のテストも巻き込むため行わない。
 
