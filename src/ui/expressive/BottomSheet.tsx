@@ -9,6 +9,7 @@ export interface BottomSheetProps {
   onClose: () => void;
   'aria-label': string;
   header?: ReactNode | undefined; // ヘッダー行の左側(D3)。中身は呼び出し側が決める
+  accessory?: ReactNode | undefined; // シート外側上端に配置する任意スロット
   children: ReactNode; // 中身スロット(D2・D3・D5)
   className?: string | undefined;
 }
@@ -27,14 +28,17 @@ export function BottomSheet(props: BottomSheetProps): React.JSX.Element {
     onClose,
     'aria-label': ariaLabel,
     header,
+    accessory,
     children,
     className
   } = props;
 
   const sheetRef = useRef<HTMLElement | null>(null);
+  const accessoryRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const prevOpenRef = useRef<boolean>(false);
+  const hasAccessory = accessory !== undefined;
 
   // 開閉時のフォーカス移動と元の要素への復元
   useLayoutEffect(() => {
@@ -84,9 +88,16 @@ export function BottomSheet(props: BottomSheetProps): React.JSX.Element {
       return;
     }
 
+    const accEl = hasAccessory ? accessoryRef.current : null;
+
     const updateHeight = () => {
       const rect = sheetEl.getBoundingClientRect();
-      root.style.setProperty('--sheet-height', `${Math.round(rect.height)}px`);
+      const accRect = accEl?.getBoundingClientRect();
+      const accHeight = accRect ? accRect.height : 0;
+      root.style.setProperty(
+        '--sheet-height',
+        `${Math.round(rect.height + accHeight)}px`
+      );
     };
 
     updateHeight();
@@ -101,12 +112,15 @@ export function BottomSheet(props: BottomSheetProps): React.JSX.Element {
       updateHeight();
     });
     observer.observe(sheetEl);
+    if (accEl) {
+      observer.observe(accEl);
+    }
 
     return () => {
       observer.disconnect();
       root.style.setProperty('--sheet-height', '0px');
     };
-  }, [open]);
+  }, [open, hasAccessory]);
 
   const rootClassName = [
     'bottom-sheet',
@@ -126,6 +140,11 @@ export function BottomSheet(props: BottomSheetProps): React.JSX.Element {
       data-open={open ? 'true' : 'false'}
       className={rootClassName}
     >
+      {hasAccessory ? (
+        <div ref={accessoryRef} className="bottom-sheet__accessory">
+          {open ? accessory : null}
+        </div>
+      ) : null}
       <div className="bottom-sheet__header">
         <div className="bottom-sheet__header-slot">{open ? header : null}</div>
         <IconButton

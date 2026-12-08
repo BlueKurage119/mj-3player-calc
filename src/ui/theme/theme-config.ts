@@ -14,15 +14,17 @@ export const TILE_THEME_PREFERENCES: readonly TileThemePreference[] = [
   'dark'
 ] as const;
 
-/** アプリ設定(ルールとは別)。v1 は theme と tileTheme を保持する */
+/** アプリ設定(ルールとは別)。v1 は theme・tileTheme・smartMeldInput を保持する */
 export interface AppSettings {
   theme: ThemePreference;
   tileTheme: TileThemePreference;
+  smartMeldInput: boolean;
 }
 
 export const DEFAULT_APP_SETTINGS: Readonly<AppSettings> = Object.freeze({
   theme: 'auto',
-  tileTheme: 'light'
+  tileTheme: 'light',
+  smartMeldInput: true
 });
 
 export const APP_SETTINGS_STORAGE_KEY = 'mj3calc.settings';
@@ -59,7 +61,8 @@ export function serializeAppSettings(s: AppSettings): string {
     version: APP_SETTINGS_STORAGE_VERSION,
     settings: {
       theme: s.theme,
-      tileTheme: s.tileTheme
+      tileTheme: s.tileTheme,
+      smartMeldInput: s.smartMeldInput
     }
   });
 }
@@ -72,6 +75,7 @@ interface StoredAppSettings {
 interface StoredSettingsPayload {
   theme?: unknown;
   tileTheme?: unknown;
+  smartMeldInput?: unknown;
 }
 
 export function restoreAppSettings(raw: string | null): AppSettings {
@@ -106,7 +110,11 @@ export function restoreAppSettings(raw: string | null): AppSettings {
     const tileTheme = isTileThemePreference(payload.tileTheme)
       ? payload.tileTheme
       : DEFAULT_APP_SETTINGS.tileTheme;
-    return { theme, tileTheme };
+    const smartMeldInput =
+      typeof payload.smartMeldInput === 'boolean'
+        ? payload.smartMeldInput
+        : DEFAULT_APP_SETTINGS.smartMeldInput;
+    return { theme, tileTheme, smartMeldInput };
   } catch {
     return { ...DEFAULT_APP_SETTINGS };
   }
@@ -142,6 +150,15 @@ export function loadAppSettings(
   }
 }
 
+const settingsListeners = new Set<() => void>();
+
+export function subscribeAppSettings(listener: () => void): () => void {
+  settingsListeners.add(listener);
+  return () => {
+    settingsListeners.delete(listener);
+  };
+}
+
 export function saveAppSettings(
   s: AppSettings,
   storage?: AppSettingsStorage | null
@@ -152,6 +169,9 @@ export function saveAppSettings(
       return false;
     }
     target.setItem(APP_SETTINGS_STORAGE_KEY, serializeAppSettings(s));
+    for (const listener of settingsListeners) {
+      listener();
+    }
     return true;
   } catch {
     return false;
@@ -167,7 +187,11 @@ export function updateAppSettings(
   const next: AppSettings = {
     theme: patch.theme !== undefined ? patch.theme : current.theme,
     tileTheme:
-      patch.tileTheme !== undefined ? patch.tileTheme : current.tileTheme
+      patch.tileTheme !== undefined ? patch.tileTheme : current.tileTheme,
+    smartMeldInput:
+      patch.smartMeldInput !== undefined
+        ? patch.smartMeldInput
+        : current.smartMeldInput
   };
   return saveAppSettings(next, storage);
 }

@@ -2,12 +2,14 @@ import type React from 'react';
 import { SYMBOL_BACKSPACE, SYMBOL_KEYBOARD_RETURN, SymbolIcon } from '../icons';
 import { FocusRing, Ripple } from '../md';
 import { canAppendTenkeyDigitFor, useAppDispatch, useAppState } from '../state';
+import { useSmartCallFlag } from './call-actions';
 import { TENKEY_HONOR_HINTS, tenkeyActionKeysFor } from './tenkey-logic';
 import './tenkey.css';
 
 export function Tenkey(): React.JSX.Element {
   const state = useAppState();
   const dispatch = useAppDispatch();
+  const smartCall = useSmartCallFlag();
 
   const keys = tenkeyActionKeysFor(state);
 
@@ -40,7 +42,9 @@ export function Tenkey(): React.JSX.Element {
         type="button"
         className="tenkey__key tenkey__key--suit"
         aria-label="萬子"
-        onClick={() => dispatch({ type: 'tenkey-commit', suit: 'm' })}
+        onClick={() =>
+          dispatch({ type: 'tenkey-commit', suit: 'm', smartCall })
+        }
       >
         <Ripple />
         <FocusRing />
@@ -53,7 +57,9 @@ export function Tenkey(): React.JSX.Element {
         type="button"
         className="tenkey__key tenkey__key--suit"
         aria-label="筒子"
-        onClick={() => dispatch({ type: 'tenkey-commit', suit: 'p' })}
+        onClick={() =>
+          dispatch({ type: 'tenkey-commit', suit: 'p', smartCall })
+        }
       >
         <Ripple />
         <FocusRing />
@@ -66,7 +72,9 @@ export function Tenkey(): React.JSX.Element {
         type="button"
         className="tenkey__key tenkey__key--suit"
         aria-label="索子"
-        onClick={() => dispatch({ type: 'tenkey-commit', suit: 's' })}
+        onClick={() =>
+          dispatch({ type: 'tenkey-commit', suit: 's', smartCall })
+        }
       >
         <Ripple />
         <FocusRing />
@@ -79,7 +87,9 @@ export function Tenkey(): React.JSX.Element {
         type="button"
         className="tenkey__key tenkey__key--suit"
         aria-label="字牌"
-        onClick={() => dispatch({ type: 'tenkey-commit', suit: 'z' })}
+        onClick={() =>
+          dispatch({ type: 'tenkey-commit', suit: 'z', smartCall })
+        }
       >
         <Ripple />
         <FocusRing />

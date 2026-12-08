@@ -1,0 +1,31 @@
+.action-chip-bar {
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding: 0.5rem 1rem;
+  box-sizing: border-box;
+}
+
+.action-chip-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.action-chip-bar__set {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.action-chip-bar__chip {
+  flex-shrink: 0;
+}
+
+.action-chip-bar__content {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.0625rem;
+  --tile-width: 1.25rem;
+}

@@ -13,8 +13,10 @@ const parseSheetHeight = (value: string): number => {
 
 export const getSheetHeight = (): number => {
   if (typeof document === 'undefined') return 0;
-  return parseSheetHeight(
-    document.documentElement.style.getPropertyValue('--sheet-height')
+  const style = document.documentElement.style;
+  return (
+    parseSheetHeight(style.getPropertyValue('--sheet-height')) +
+    parseSheetHeight(style.getPropertyValue('--bottom-dock-height'))
   );
 };
 

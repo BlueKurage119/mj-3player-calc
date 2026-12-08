@@ -21,6 +21,11 @@ export {
 } from './BottomSheet';
 
 export {
+  BottomDock,
+  type BottomDockProps
+} from './BottomDock';
+
+export {
   Disclosure,
   type DisclosureProps
 } from './Disclosure';
@@ -34,6 +39,12 @@ export {
   Snackbar,
   type SnackbarProps
 } from './Snackbar';
+
+export {
+  ActionChipBar,
+  type ActionChip,
+  type ActionChipBarProps
+} from './ActionChipBar';
 
 export {
   CompletionCheck,

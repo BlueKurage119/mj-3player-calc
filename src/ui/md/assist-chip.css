@@ -1,0 +1,36 @@
+/* AssistChip ラッパーの Expressive 改造(variant="action") */
+md-assist-chip.md-assist-chip--action {
+  min-width: 3rem;
+  background-color: var(--md-sys-color-tertiary-container);
+  border-radius: var(--md-sys-shape-corner-small);
+  /* キーボード(ボトムシート)と同じ高さのレイヤーに見えるよう、シートと同じ影を付ける */
+  box-shadow: 0 1px 2px 0
+    color-mix(in srgb, var(--md-sys-color-shadow) 30%, transparent), 0 2px 6px
+    2px color-mix(in srgb, var(--md-sys-color-shadow) 15%, transparent);
+  --md-assist-chip-container-height: 2rem;
+  --md-assist-chip-container-shape: var(--md-sys-shape-corner-small);
+  --md-assist-chip-outline-color: transparent;
+  --md-assist-chip-label-text-color: var(--md-sys-color-on-tertiary-container);
+  --md-assist-chip-hover-label-text-color: var(
+    --md-sys-color-on-tertiary-container
+  );
+  --md-assist-chip-focus-label-text-color: var(
+    --md-sys-color-on-tertiary-container
+  );
+  --md-assist-chip-pressed-label-text-color: var(
+    --md-sys-color-on-tertiary-container
+  );
+  --md-assist-chip-hover-state-layer-color: var(
+    --md-sys-color-on-tertiary-container
+  );
+  --md-assist-chip-pressed-state-layer-color: var(
+    --md-sys-color-on-tertiary-container
+  );
+  --md-assist-chip-icon-size: auto;
+}
+
+md-assist-chip.md-assist-chip--action.md-assist-chip--icon-only {
+  --md-assist-chip-icon-label-space: 0rem;
+  --md-assist-chip-with-leading-icon-leading-space: 0.75rem;
+  --md-assist-chip-trailing-space: 0.75rem;
+}
