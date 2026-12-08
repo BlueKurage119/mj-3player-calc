@@ -178,7 +178,7 @@ export type CallPrompt = { stage: CallGroup | null }; // null=1段目
 ```
 
 - 設定の参照: reducer は `AppSettings` を持たないため、発火アクション(`add-hand-tile`・`add-hand-tiles`・`tenkey-commit`)に任意フィールド `smartCall?: boolean` を足し、UI 側が設定値を載せて dispatch する。未指定は `false`(テスト・既存呼び出しの互換)。
-- 発火: 上記アクションで `smartCall===true` かつ 処理前 `isHandFull` 偽・処理後 真、かつ 候補1件以上、**かつ `inputFocus` が `null` または `{type:'hand'}`** → `callPrompt={stage:null}`。`inputFocus` がドラ・裏ドラ・副露・状況のシートを開いている間に P4(結果欄のツモ)で満杯になった場合は立てない(チップの置き場が無いため。【設計案】)。
+- 発火: 上記アクションで `smartCall===true` かつ 処理前 `isHandFull` 偽・処理後 真、かつ 候補1件以上、**かつ `inputFocus` が `null` または `{type:'hand'}`** → `callPrompt={stage:null}`。`inputFocus` がドラ・裏ドラ・副露・状況のシートを開いている間に P4(結果欄のツモ)で満杯になった場合は立てない(チップの置き場が無いため。【確定】オーナー確定 2026-12-08)。
 - `open-call-stage`: `callPrompt!==null` かつ そのグループの候補が2件以上のとき `{stage: group}`。1件以下なら state 不変(1件はチップ押下で UI が直接 `apply-call` を送る)。
 - `close-call-stage`: `{stage:null}` に戻す。
 - `apply-call`: `applyCallCandidate` が `null` なら state 不変。成功時は `input` 差し替え、`callPrompt=null`・`tenkeyBuffer=''`、`inputFocus` は不変。
