@@ -17,44 +17,72 @@ import {
 } from './theme-config';
 
 describe('テーマ設定の保存 (C1-S01〜S11)', () => {
-  it('C1-S01: restoreAppSettings(null) は既定値(auto, light)を返す', () => {
+  it('C1-S01: restoreAppSettings(null) は既定値(auto, light, smartMeldInput:true)を返す', () => {
     const actual = restoreAppSettings(null);
-    expect(actual).toEqual({ theme: 'auto', tileTheme: 'light' });
+    expect(actual).toEqual({
+      theme: 'auto',
+      tileTheme: 'light',
+      smartMeldInput: true
+    });
     expect(actual).not.toBe(DEFAULT_APP_SETTINGS);
   });
 
-  it('C1-S02: 壊れた JSON の場合は既定値(auto, light)を返す', () => {
+  it('C1-S02: 壊れた JSON の場合は既定値を返す', () => {
     const actual = restoreAppSettings('{broken-json');
-    expect(actual).toEqual({ theme: 'auto', tileTheme: 'light' });
+    expect(actual).toEqual({
+      theme: 'auto',
+      tileTheme: 'light',
+      smartMeldInput: true
+    });
   });
 
-  it('C1-S03: 配列 "[]" の場合は既定値(auto, light)を返す', () => {
+  it('C1-S03: 配列 "[]" の場合は既定値を返す', () => {
     const actual = restoreAppSettings('[]');
-    expect(actual).toEqual({ theme: 'auto', tileTheme: 'light' });
+    expect(actual).toEqual({
+      theme: 'auto',
+      tileTheme: 'light',
+      smartMeldInput: true
+    });
   });
 
-  it('C1-S04: バージョンが不一致 (version: 2) の場合は既定値(auto, light)を返す', () => {
+  it('C1-S04: バージョンが不一致 (version: 2) の場合は既定値を返す', () => {
     const raw = JSON.stringify({ version: 2, settings: { theme: 'dark' } });
     const actual = restoreAppSettings(raw);
-    expect(actual).toEqual({ theme: 'auto', tileTheme: 'light' });
+    expect(actual).toEqual({
+      theme: 'auto',
+      tileTheme: 'light',
+      smartMeldInput: true
+    });
   });
 
-  it('C1-S05: バージョンが文字列 ("1") の場合は既定値(auto, light)を返す', () => {
+  it('C1-S05: バージョンが文字列 ("1") の場合は既定値を返す', () => {
     const raw = JSON.stringify({ version: '1', settings: { theme: 'dark' } });
     const actual = restoreAppSettings(raw);
-    expect(actual).toEqual({ theme: 'auto', tileTheme: 'light' });
+    expect(actual).toEqual({
+      theme: 'auto',
+      tileTheme: 'light',
+      smartMeldInput: true
+    });
   });
 
-  it('C1-S06: 不明なテーマ値 (theme: "sepia") の場合は既定値(auto, light)を返す', () => {
+  it('C1-S06: 不明なテーマ値 (theme: "sepia") の場合は既定値を返す', () => {
     const raw = JSON.stringify({ version: 1, settings: { theme: 'sepia' } });
     const actual = restoreAppSettings(raw);
-    expect(actual).toEqual({ theme: 'auto', tileTheme: 'light' });
+    expect(actual).toEqual({
+      theme: 'auto',
+      tileTheme: 'light',
+      smartMeldInput: true
+    });
   });
 
-  it('C1-S07: 正当なデータ (version: 1, theme: "dark") の場合は dark と既定の tileTheme(light) を返す', () => {
+  it('C1-S07: 正当なデータ (version: 1, theme: "dark") の場合は dark と既定値を返す', () => {
     const raw = JSON.stringify({ version: 1, settings: { theme: 'dark' } });
     const actual = restoreAppSettings(raw);
-    expect(actual).toEqual({ theme: 'dark', tileTheme: 'light' });
+    expect(actual).toEqual({
+      theme: 'dark',
+      tileTheme: 'light',
+      smartMeldInput: true
+    });
   });
 
   it('C1-S08: serialize と restore の往復が全組み合わせで完全一致する', () => {
@@ -62,17 +90,19 @@ describe('テーマ設定の保存 (C1-S01〜S11)', () => {
       expect(isThemePreference(theme)).toBe(true);
       for (const tileTheme of TILE_THEME_PREFERENCES) {
         expect(isTileThemePreference(tileTheme)).toBe(true);
-        const original = { theme, tileTheme };
-        const serialized = serializeAppSettings(original);
-        const restored = restoreAppSettings(serialized);
-        expect(restored).toEqual(original);
+        for (const smartMeldInput of [true, false]) {
+          const original: AppSettings = { theme, tileTheme, smartMeldInput };
+          const serialized = serializeAppSettings(original);
+          const restored = restoreAppSettings(serialized);
+          expect(restored).toEqual(original);
+        }
       }
     }
     expect(isThemePreference('invalid')).toBe(false);
     expect(isTileThemePreference('invalid')).toBe(false);
   });
 
-  it('C1-S09: storage.getItem が例外を投げる場合、loadAppSettings は既定値(auto, light)を返す', () => {
+  it('C1-S09: storage.getItem が例外を投げる場合、loadAppSettings は既定値を返す', () => {
     const throwingStorage = {
       getItem: () => {
         throw new Error('Access denied (e.g. private browsing)');
@@ -80,7 +110,11 @@ describe('テーマ設定の保存 (C1-S01〜S11)', () => {
       setItem: () => {}
     };
     const actual = loadAppSettings(throwingStorage);
-    expect(actual).toEqual({ theme: 'auto', tileTheme: 'light' });
+    expect(actual).toEqual({
+      theme: 'auto',
+      tileTheme: 'light',
+      smartMeldInput: true
+    });
   });
 
   it('C1-S10: storage.setItem が例外を投げる場合、saveAppSettings は false を返す', () => {
@@ -91,7 +125,7 @@ describe('テーマ設定の保存 (C1-S01〜S11)', () => {
       }
     };
     const actual = saveAppSettings(
-      { theme: 'dark', tileTheme: 'light' },
+      { theme: 'dark', tileTheme: 'light', smartMeldInput: true },
       throwingStorage
     );
     expect(actual).toBe(false);
@@ -110,7 +144,7 @@ describe('テーマ設定の保存 (C1-S01〜S11)', () => {
     memory.set('mj3calc.rule', '{"version":1,"rule":{}}');
 
     const saveResult = saveAppSettings(
-      { theme: 'light', tileTheme: 'dark' },
+      { theme: 'light', tileTheme: 'dark', smartMeldInput: false },
       mockStorage
     );
     expect(saveResult).toBe(true);
@@ -125,7 +159,11 @@ describe('テーマ設定の保存 (C1-S01〜S11)', () => {
 
     // 読み込み時も mj3calc.settings から取得される
     const loaded = loadAppSettings(mockStorage);
-    expect(loaded).toEqual({ theme: 'light', tileTheme: 'dark' });
+    expect(loaded).toEqual({
+      theme: 'light',
+      tileTheme: 'dark',
+      smartMeldInput: false
+    });
   });
 });
 
@@ -134,7 +172,8 @@ describe('Issue #112: 牌テーマ設定・マージ保存・解決', () => {
     const raw = JSON.stringify({ version: 1, settings: { theme: 'light' } });
     expect(restoreAppSettings(raw)).toEqual({
       theme: 'light',
-      tileTheme: 'light'
+      tileTheme: 'light',
+      smartMeldInput: true
     });
   });
 
@@ -145,7 +184,8 @@ describe('Issue #112: 牌テーマ設定・マージ保存・解決', () => {
     });
     expect(restoreAppSettings(raw)).toEqual({
       theme: 'dark',
-      tileTheme: 'light'
+      tileTheme: 'light',
+      smartMeldInput: true
     });
   });
 
@@ -161,7 +201,8 @@ describe('Issue #112: 牌テーマ設定・マージ保存・解決', () => {
     expect(updateAppSettings({ tileTheme: 'dark' }, storage)).toBe(true);
     expect(loadAppSettings(storage)).toEqual({
       theme: 'auto',
-      tileTheme: 'dark'
+      tileTheme: 'dark',
+      smartMeldInput: true
     });
 
     expect(
@@ -175,13 +216,15 @@ describe('Issue #112: 牌テーマ設定・マージ保存・解決', () => {
     ).toBe(true);
     expect(loadAppSettings(storage)).toEqual({
       theme: 'dark',
-      tileTheme: 'dark'
+      tileTheme: 'dark',
+      smartMeldInput: true
     });
 
     expect(updateAppSettings({ tileTheme: 'auto' }, storage)).toBe(true);
     expect(loadAppSettings(storage)).toEqual({
       theme: 'dark',
-      tileTheme: 'auto'
+      tileTheme: 'auto',
+      smartMeldInput: true
     });
   });
 
@@ -192,5 +235,41 @@ describe('Issue #112: 牌テーマ設定・マージ保存・解決', () => {
     expect(resolveTileTheme('light', 'dark')).toBe('light');
     expect(resolveTileTheme('dark', 'light')).toBe('dark');
     expect(resolveTileTheme('dark', 'dark')).toBe('dark');
+  });
+});
+
+describe('D4-1: 副露スマート入力の設定保存 (C23)', () => {
+  it('D4-1-C23: smartMeldInput の既定値・欠落/不正値の復元・false の保存復元', () => {
+    expect(restoreAppSettings(null).smartMeldInput).toBe(true);
+
+    const missing = JSON.stringify({
+      version: 1,
+      settings: { theme: 'dark', tileTheme: 'dark' }
+    });
+    expect(restoreAppSettings(missing)).toEqual({
+      theme: 'dark',
+      tileTheme: 'dark',
+      smartMeldInput: true
+    });
+
+    const invalid = JSON.stringify({
+      version: 1,
+      settings: { theme: 'dark', tileTheme: 'light', smartMeldInput: 'yes' }
+    });
+    expect(restoreAppSettings(invalid)).toEqual({
+      theme: 'dark',
+      tileTheme: 'light',
+      smartMeldInput: true
+    });
+
+    const memory = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => memory.get(key) ?? null,
+      setItem: (key: string, val: string) => {
+        memory.set(key, val);
+      }
+    };
+    expect(updateAppSettings({ smartMeldInput: false }, storage)).toBe(true);
+    expect(loadAppSettings(storage).smartMeldInput).toBe(false);
   });
 });
