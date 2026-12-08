@@ -191,7 +191,7 @@ describe('テーマの適用 (C1-A01〜A08)', () => {
     expect(saved).toBeDefined();
     expect(JSON.parse(saved as string)).toEqual({
       version: 1,
-      settings: { theme: 'dark', tileTheme: 'light' }
+      settings: { theme: 'dark', tileTheme: 'light', smartMeldInput: true }
     });
   });
 
@@ -215,7 +215,7 @@ describe('テーマの適用 (C1-A01〜A08)', () => {
     const saved = map.get(APP_SETTINGS_STORAGE_KEY);
     expect(JSON.parse(saved as string)).toEqual({
       version: 1,
-      settings: { theme: 'light', tileTheme: 'dark' }
+      settings: { theme: 'light', tileTheme: 'dark', smartMeldInput: true }
     });
   });
 
@@ -289,7 +289,7 @@ describe('テーマの適用 (C1-A01〜A08)', () => {
     const saved = map.get(APP_SETTINGS_STORAGE_KEY);
     expect(JSON.parse(saved as string)).toEqual({
       version: 1,
-      settings: { theme: 'light', tileTheme: 'light' }
+      settings: { theme: 'light', tileTheme: 'light', smartMeldInput: true }
     });
   });
 });

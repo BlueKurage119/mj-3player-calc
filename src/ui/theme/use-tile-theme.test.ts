@@ -59,7 +59,7 @@ describe('Issue #112: createTileThemeStore', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(JSON.parse(map.get(APP_SETTINGS_STORAGE_KEY) as string)).toEqual({
       version: 1,
-      settings: { theme: 'dark', tileTheme: 'dark' }
+      settings: { theme: 'dark', tileTheme: 'dark', smartMeldInput: true }
     });
 
     unsubscribe();
