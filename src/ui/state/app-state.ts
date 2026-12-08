@@ -773,6 +773,7 @@ export const appReducer = (state: AppState, action: AppAction): AppState => {
   ) {
     if (
       action.smartCall === true &&
+      (next.inputFocus === null || next.inputFocus.type === 'hand') &&
       !isHandFull(state.input) &&
       isHandFull(next.input) &&
       enumerateCallCandidates(next).length > 0

@@ -21,6 +21,11 @@ export {
 } from './BottomSheet';
 
 export {
+  BottomDock,
+  type BottomDockProps
+} from './BottomDock';
+
+export {
   Disclosure,
   type DisclosureProps
 } from './Disclosure';

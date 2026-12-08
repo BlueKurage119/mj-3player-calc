@@ -112,7 +112,11 @@ export const buildCallChips = (
   state: AppState,
   dispatch: Dispatch<AppAction>
 ): ActionChip[] => {
-  if (state.callPrompt === null || state.inputFocus?.type !== 'hand') {
+  // シートが閉じている(inputFocus===null)ときも手牌扱い(callPrompt は手牌入力でしか立たない)
+  if (
+    state.callPrompt === null ||
+    (state.inputFocus !== null && state.inputFocus.type !== 'hand')
+  ) {
     return [];
   }
 

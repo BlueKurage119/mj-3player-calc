@@ -1,6 +1,7 @@
 :root {
   --app-max-width: 600px;
   --sheet-height: 0px;
+  --bottom-dock-height: 0px;
   --result-banner-gap: 0.5rem;
 }
 
@@ -158,6 +159,7 @@ body {
   scroll-margin-top: 0.5rem;
   scroll-margin-bottom: calc(
     var(--sheet-height) +
+    var(--bottom-dock-height, 0px) +
     var(--result-banner-height, 0px) +
     0.5rem
   );
@@ -529,7 +531,11 @@ body {
 }
 
 .result-banner--attached {
-  bottom: calc(var(--sheet-height, 0px) + var(--result-banner-gap));
+  bottom: calc(
+    var(--sheet-height, 0px) +
+    var(--bottom-dock-height, 0px) +
+    var(--result-banner-gap)
+  );
 }
 
 .result-banner--visible {
@@ -564,7 +570,11 @@ body {
 
 .main-screen__bottom-spacer {
   width: 100%;
-  height: calc(var(--sheet-height, 0px) + var(--result-banner-height, 0px));
+  height: calc(
+    var(--sheet-height, 0px) +
+    var(--bottom-dock-height, 0px) +
+    var(--result-banner-height, 0px)
+  );
   flex-shrink: 0;
 }
 

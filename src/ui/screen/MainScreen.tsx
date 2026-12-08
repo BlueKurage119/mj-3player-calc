@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import type { Tile as CoreTile } from '../../core/tile';
 import { useResult } from '../calc/use-result';
-import { BottomSheet, ConnectedButtonGroup, Stepper } from '../expressive';
+import {
+  BottomDock,
+  BottomSheet,
+  ConnectedButtonGroup,
+  Stepper
+} from '../expressive';
 import { SYMBOL_DIALPAD, SYMBOL_KEYBOARD_KEYS, SymbolIcon } from '../icons';
 import {
   MeldKindBar,
@@ -275,6 +280,7 @@ export function MainScreen(): React.JSX.Element {
         headerHeight={headerHeight}
         waitInput={input.hand.length % 3 === 1}
       />
+      <BottomDock>{sheetOpen ? null : <CallChips />}</BottomDock>
       <BottomSheet
         open={sheetOpen}
         onClose={() => dispatch({ type: 'close-sheet' })}

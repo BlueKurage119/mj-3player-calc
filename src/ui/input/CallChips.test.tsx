@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 
@@ -509,7 +509,9 @@ describe('D4-1: 全経路 P1〜P4 で smartCall が渡りチップ表示が連�
 
     for (const enabled of [true, false]) {
       updateAppSettings({ smartMeldInput: enabled });
-      const bindRerender = setupLiveDispatch(makeState(hand13Codes));
+      const bindRerender = setupLiveDispatch(
+        makeState(hand13Codes, { inputFocus: null })
+      );
 
       function Harness() {
         const [, setTick] = useState(0);
@@ -528,12 +530,106 @@ describe('D4-1: 全経路 P1〜P4 で smartCall が渡りチップ表示が連�
         { type: 'add-hand-tile', tile: t('1p'), smartCall: enabled }
       ]);
       const chips = Array.from(container.querySelectorAll('md-assist-chip'));
+      expect(holder.state.inputFocus).toBeNull();
       if (enabled) {
         expect(chips.map(c => c.textContent)).toEqual(['ポン']);
+        // シート閉時のチップはドック内に描画される
+        expect(chips.every(c => c.closest('.bottom-dock') !== null)).toBe(true);
       } else {
         expect(chips).toHaveLength(0);
       }
       unmount();
     }
+  });
+});
+
+describe('D4-1: シート閉時の挙動 (C21d)', () => {
+  const c3Codes = [
+    '1s',
+    '1s',
+    '1s',
+    '2p',
+    '3p',
+    '4p',
+    '6p',
+    '7p',
+    '8p',
+    '2s',
+    '3s',
+    '5z',
+    '5z',
+    '1s'
+  ];
+
+  beforeEach(() => {
+    ensureLocalStorage();
+    window.localStorage.clear();
+    holder.dispatchedActions = [];
+    holder.dispatch = vi.fn((action: AppAction) => {
+      holder.dispatchedActions.push(action);
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('D4-1-C21d: inputFocus===null でもチップが出て、押下で同じ dispatch・ドラでは0個', () => {
+    holder.state = makeState(c3Codes, {
+      inputFocus: null,
+      callPrompt: { stage: null }
+    });
+    const { container, rerender } = render(<CallChips />);
+    let chips = Array.from(container.querySelectorAll('md-assist-chip'));
+    expect(chips.map(c => c.textContent)).toEqual(['ポン', 'カン']);
+
+    fireEvent.click(chips[1] as HTMLElement);
+    expect(holder.dispatchedActions).toEqual([
+      { type: 'open-call-stage', group: 'kan' }
+    ]);
+
+    holder.state = {
+      ...holder.state,
+      callPrompt: { stage: 'kan' }
+    };
+    rerender(<CallChips />);
+    chips = Array.from(container.querySelectorAll('md-assist-chip'));
+    fireEvent.click(chips[0] as HTMLElement);
+    expect(holder.dispatchedActions[1]).toEqual({ type: 'close-call-stage' });
+    fireEvent.click(chips[1] as HTMLElement);
+    expect(holder.dispatchedActions[2]?.type).toBe('apply-call');
+
+    holder.state = {
+      ...holder.state,
+      callPrompt: { stage: null },
+      inputFocus: { type: 'dora' }
+    };
+    rerender(<CallChips />);
+    expect(container.querySelectorAll('md-assist-chip')).toHaveLength(0);
+  });
+
+  it('D4-1-C21d: シート閉で満杯 → callPrompt が立ち inputFocus は null のまま。open-sheet で消える。ドック中は立たない', () => {
+    const hand13 = c3Codes.slice(0, 13);
+    const closed = makeState(hand13, { inputFocus: null });
+    const next = appReducer(closed, {
+      type: 'add-hand-tile',
+      tile: t('1s'),
+      smartCall: true
+    });
+    expect(next.callPrompt).not.toBeNull();
+    expect(next.inputFocus).toBeNull();
+    expect(
+      appReducer(next, { type: 'open-sheet', target: { type: 'hand' } })
+        .callPrompt
+    ).toBeNull();
+
+    const dora = makeState(hand13, { inputFocus: { type: 'dora' } });
+    expect(
+      appReducer(dora, {
+        type: 'add-hand-tile',
+        tile: t('1s'),
+        smartCall: true
+      }).callPrompt
+    ).toBeNull();
   });
 });
