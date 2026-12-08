@@ -1,6 +1,6 @@
 # Issue #58 D4-1. スマート入力モード(仮称)設計書
 
-- 状態: 改訂2(オーナー回答 U1〜U4・R1・R2・タップ領域の例外を反映。未決なし)
+- 状態: 改訂3(PR #213 の Codex 指摘 P2 を受け、シートが閉じているときのチップ列の配置を追加。オーナー確定 2026-12-08)
 - 設計担当モデル: Claude Opus 5.5(`mj3calc-designer`)
 - 対象 Issue: #58(本文は首席が改訂予定。本書はヒアリング確定事項を唯一の要件とする)
 
@@ -34,6 +34,7 @@
 | H15 | (R1=案A)2段目の加槓の牌は既存の副露表示どおり4枚表向き(明槓と同じ)。横向き・重ねの描画は作らない |
 | H16 | (R2=案B)設定のスイッチは `ThemeSection` の小見出し「牌」の下にそのまま置く(新しい小見出しは立てない) |
 | H17 | (オーナー事前承認 2026-12-08)チップが 48dp を満たせない場合のタップ領域の例外を認める。内容は §2.7(高さ・幅・無反応帯・適用範囲)。requirements.md §4 の例外表への追記(Issue #58)を製造の作業範囲に含める |
+| H18 | (PR #213 Codex P2、オーナー確定 2026-12-08)シートが閉じている状態でチップを出すべきときは、手牌シートを開かず、画面下の結果バナー(あれば)のすぐ下にチップ列を置く。バナーがなければ画面最下部。シートが開いているときは従来どおりシート上端とバナーの間。チップ列の高さ分バナーを押し上げる。画面最下部ではセーフエリア(`env(safe-area-inset-bottom)`)を確保する。2段目・戻る・確定・消去の挙動はシート開時と同じ |
 | H14 | チップ列は将来 #212(立直・和了チップ)で行為を足せる汎用の器として設計する(#212 自体は範囲外) |
 
 ### 1.3 実物調査から導いた前提(既存コードの事実)
@@ -74,7 +75,7 @@ F1 より、確定事項 H2/H3 の「満杯」は既存の `isHandFull` その�
 
 | A11 | 設定 `smartMeldInput` は既存の `AppSettings`(`src/ui/theme/theme-config.ts`、キー `mj3calc.settings`、`version: 1`)に項目を足す。**version は上げない**。欠落・不正値は既定値 `true` に落とす(既存の `restoreAppSettings` は項目ごとに既定値へ落とす方式) | version を上げると既存利用者のテーマ設定が既定に戻る。項目ごとの復元なので追加は後方互換 |
 | A12 | チップ列は汎用部品 `ActionChipBar`(`src/ui/expressive/`)とし、内容(行為・2段目の候補)を知らない。行為の定義は呼び出し側の「行為提供元」配列から組み立てる | H14。#212 で立直・和了の提供元を足すだけで済む |
-| A13 | チップ列は `BottomSheet` に新設する任意の `accessory` スロットに描画し、シート本体の上端の外側(`bottom: 100%`)に絶対配置する。シートの高さ・中身の配置は変えない | H10。シートと一緒に開閉・スライドし、シートが閉じれば消える(手牌対象でしか出ないため) |
+| A13 | シートが開いているときは、チップ列を `BottomSheet` の任意 `accessory` スロットに描画し、シート本体の上端の外側(`bottom: 100%`)に絶対配置する(fbfb28c で実装済み。`--sheet-height` はシート+accessory の高さ)。**シートが閉じているときは、新設の画面下ドック `BottomDock` に描画する**(H18。§2.6「配置」)。どちらの場合も `ActionChipBar` 自体は配置を知らない | 器(ActionChipBar)と置き場(accessory/ドック)を分けると、#212 も同じ器を両方の置き場で使える |
 | A14 | 2段目は1段目のチップ列を置き換えて表示し、先頭に「戻る」チップ(1段目へ)を置く | チップ列の高さを1行分に保つ。戻る手段がないと誤タップで行為を変えられない |
 
 ## 2. 設計
@@ -89,6 +90,9 @@ F1 より、確定事項 H2/H3 の「満杯」は既存の `isHandFull` その�
 | `src/ui/state/index.ts` | 新規 API の再エクスポート |
 | `src/ui/expressive/ActionChipBar.tsx`・`action-chip-bar.css`(新規)、`expressive/index.ts` | 汎用チップ列(内容を知らない) |
 | `src/ui/expressive/BottomSheet.tsx`・`bottom-sheet.css` | 任意 prop `accessory?: ReactNode` を追加(未指定時の描画は従来と同一) |
+| `src/ui/expressive/BottomDock.tsx`・`bottom-dock.css`(新規)・`expressive/index.ts` | シート閉時の画面下ドック(§2.6 配置)。`--bottom-dock-height` を書く |
+| `src/ui/screen/main-screen.css`・`use-sheet-height.ts`・`MainScreen.tsx` | バナー押し上げを `--sheet-height` + `--bottom-dock-height` に揃える。`BottomDock` に `CallChips` を置く |
+| `src/ui/input/call-actions.ts` | `buildCallChips` の対象条件を「`inputFocus` が null または手牌」に変更 |
 | `src/ui/input/call-actions.ts`(新規)・`CallChips.tsx`(新規) | 副露の行為提供元(候補→チップ定義への変換)と、`ActionChipBar` への接続 |
 | `src/ui/screen/MainScreen.tsx` | `BottomSheet` の `accessory` に `CallChips` を渡す |
 | `src/ui/theme/theme-config.ts` | `AppSettings.smartMeldInput: boolean`(既定 `true`)、復元・保存 |
@@ -174,7 +178,7 @@ export type CallPrompt = { stage: CallGroup | null }; // null=1段目
 ```
 
 - 設定の参照: reducer は `AppSettings` を持たないため、発火アクション(`add-hand-tile`・`add-hand-tiles`・`tenkey-commit`)に任意フィールド `smartCall?: boolean` を足し、UI 側が設定値を載せて dispatch する。未指定は `false`(テスト・既存呼び出しの互換)。
-- 発火: 上記アクションで `smartCall===true` かつ 処理前 `isHandFull` 偽・処理後 真、かつ 候補1件以上 → `callPrompt={stage:null}`。
+- 発火: 上記アクションで `smartCall===true` かつ 処理前 `isHandFull` 偽・処理後 真、かつ 候補1件以上、**かつ `inputFocus` が `null` または `{type:'hand'}`** → `callPrompt={stage:null}`。`inputFocus` がドラ・裏ドラ・副露・状況のシートを開いている間に P4(結果欄のツモ)で満杯になった場合は立てない(チップの置き場が無いため。【設計案】)。
 - `open-call-stage`: `callPrompt!==null` かつ そのグループの候補が2件以上のとき `{stage: group}`。1件以下なら state 不変(1件はチップ押下で UI が直接 `apply-call` を送る)。
 - `close-call-stage`: `{stage:null}` に戻す。
 - `apply-call`: `applyCallCandidate` が `null` なら state 不変。成功時は `input` 差し替え、`callPrompt=null`・`tenkeyBuffer=''`、`inputFocus` は不変。
@@ -201,12 +205,30 @@ export interface ActionChipBarProps { 'aria-label': string; chips: readonly Acti
 
 **副露の行為提供元(`call-actions.ts`)**
 
-- `buildCallChips(state, dispatch): ActionChip[]`。`callPrompt===null` または `inputFocus.type!=='hand'` なら `[]`。
+- `buildCallChips(state, dispatch): ActionChip[]`。`callPrompt===null`、または `inputFocus` が `null`・`{type:'hand'}` のどちらでもないなら `[]`。**シートが閉じている(`inputFocus===null`)ときの対象は手牌とみなす**(callPrompt は手牌への入力でしか立たないため)。
 - 1段目(`stage===null`): `groupCallCandidates` の各グループを1チップ。文言「ポン」「カン」「北抜き」。押下時、候補1件なら `apply-call`、2件以上なら `open-call-stage`。
 - 2段目(`stage===g`): 先頭に「戻る」チップ(`close-call-stage`)、続いてグループ g の候補ごとに1チップ。中身は `candidateDisplayMeld` を `MeldArea.tsx` の `meldTiles` で展開した牌の並び(暗槓は両端が裏、明槓・加槓は4枚表、ポンは3枚。赤は牌画像で区別)を幅 20dp 程度の牌で描く。`aria-label` は「ポン 五筒 赤あり」「暗槓 一筒」「明槓 一筒」「加槓 一筒」のように種類を言い分ける(見た目はカンでも読み上げで区別できるようにする)。
 - 将来 #212 は、同じ形の提供元を足して配列を連結する(本 Issue では提供元は副露の1つだけ)。
 
-**配置(H10)**: `MainScreen` で `<BottomSheet accessory={<CallChips />}>`。`BottomSheet` は `accessory` をシート本体の外側上端(`position:absolute; bottom:100%`)に置く。シート本体の高さ・ヘッダー・中身の位置は変えない。
+**配置(H10・H18)**:
+
+| 状態 | 置き場 | 実装 |
+| --- | --- | --- |
+| シートが開いている(手牌) | シート本体の上端の外側(シート上端と結果バナーの間) | 従来どおり `<BottomSheet accessory={<CallChips />}>`(fbfb28c 実装済み。変更しない) |
+| シートが閉じている | 画面最下部のドック。結果バナーがあればそのすぐ下 | 新設 `BottomDock`(`src/ui/expressive/BottomDock.tsx`・`bottom-dock.css`)。`MainScreen` で `<BottomDock>{sheetOpen ? null : <CallChips />}</BottomDock>` |
+
+`BottomDock` の仕様:
+- 汎用の置き場(中身を知らない)。`position: fixed; bottom: 0; inset-inline: 0`、横幅は `BottomSheet` と同じ最大幅・中央寄せ。下余白 `padding-bottom: env(safe-area-inset-bottom, 0px)` でセーフエリアを確保する。背景はトークン(`--md-sys-color-surface-container` 等)。
+- 中身が空(`CallChips` が `[]` を返し `ActionChipBar` が何も描かない)のときは高さ 0 で、セーフエリアの余白も付けない(中身がある時だけ `padding-bottom` を付ける。`:has(> *)` か、子の有無で付けるクラスで切り替える)。
+- 自身の高さを ResizeObserver で測り、ルート要素の CSS 変数 `--bottom-dock-height`(既定 `0px`)に書く。アンマウント時は `0px` に戻す。
+- `BottomSheet` が書く `--sheet-height` とは別の変数にする(シートの effect が閉時に `0px` を書くため、同じ変数を共有すると上書きし合う)。シートが開いている間はドックの中身が空なので、両者が同時に非 0 になることはない。
+
+バナーの押し上げ: 現在 `--sheet-height` を使う箇所を「`--sheet-height` + `--bottom-dock-height`」に揃える。
+- `src/ui/screen/main-screen.css` の `.result-banner--attached`(531 行付近)の `bottom`、下部スペーサー(567 行付近)の `height`、160 行付近の `calc(var(--sheet-height) + …)`。
+- `src/ui/screen/use-sheet-height.ts` の `getSheetHeight` は両変数の和を返す(関数名は据え置いてよい)。これにより `ResultBanner` の `isAttached`(`sheetHeight > 0`)がドック表示時も真になり、バナーはドックの上端 + `--result-banner-gap` に付く。
+- ドックが空のときは従来の `.result-banner--bottom`(`bottom: max(gap, env(safe-area-inset-bottom))`)のまま。
+
+挙動(H18): 2段目への切替・戻る・確定(`apply-call`)・消去(H7 の規則。`open-sheet` を含む任意の操作で消える)は置き場によらず同じ。`apply-call` は `inputFocus` を変えないので、シートが閉じたまま適用され、チップ列が消えてバナーは元の位置に戻る。
 
 **設定(H13・H16)**: `ThemeSection` の小見出し「牌」の下(牌のテーマ選択の後)に、ラベル「副露スマート入力」の `Switch`。変更で `updateAppSettings` により保存。`MainScreen` は設定値を発火アクションの `smartCall` に載せる。
 
@@ -264,10 +286,14 @@ export interface ActionChipBarProps { 'aria-label': string; chips: readonly Acti
 | C18 | 1段目のチップ | `CallChips.test.tsx`: C3 の状況でチップが「ポン」「カン」の2個(この順)。「ポン」押下で `apply-call`(pon)が dispatch され、「カン」押下で `open-call-stage`(kan)が dispatch される。北のみ成立時は「北抜き」1個で押下が `apply-call`(nuki)。`callPrompt===null` または対象がドラのときチップ0個 |
 | C19 | 2段目のチップ | `{stage:'kan'}`(C3)で、先頭が「戻る」、続く2チップの `aria-label` が「明槓 一索」「暗槓 一索」。暗槓チップ内の牌の並びが `meldTiles` と同じく両端が裏(裏牌の要素が先頭と末尾)、明槓チップは裏牌0。`{stage:'pon'}`(C6a)の2チップは `aria-label` に「赤なし」「赤あり」を含む |
 | C20 | 汎用性(H14) | `ActionChipBar.test.tsx`: 副露と無関係の任意の `chips`(例: id `x`・`y`)を渡すと2個描画され、押下で各 `onClick` が呼ばれる。`src/ui/expressive/ActionChipBar.tsx` が `../state` を import していない(`grep -n "state" src/ui/expressive/ActionChipBar.tsx` で import 行が 0 件) |
-| C21 | 配置(H10)・寸法 | 内蔵ブラウザ 375×812 で手牌シートを開き C3 の状況を作る。(a) チップ列の下端 ≤ シート本体の上端(`getBoundingClientRect`)、かつチップ列の上端 ≥ 結果バナーの下端。(b) シート本体の高さがチップ表示の前後で同じ(差 0px)。(c) 各チップのタップ領域の高さ ≥ 32(48 未満の場合は §2.7 の例外の適用として記録)、幅 ≥ 48、隣接間隔 ≥ 8。本番ビルド(`vite preview`)でも (a)〜(c) を確認 |
+| C21 | 配置(シート開)・寸法 | 内蔵ブラウザ 375×812 で手牌シートを開き C3 の状況を作る。(a) チップ列の下端 ≤ シート本体の上端(`getBoundingClientRect`)、かつチップ列の上端 ≥ 結果バナーの下端。(b) シート本体の高さがチップ表示の前後で同じ(差 0px)。(c) 各チップのタップ領域の高さ ≥ 32(48 未満の場合は §2.7 の例外の適用として記録)、幅 ≥ 48、隣接間隔 ≥ 8。本番ビルド(`vite preview`)でも (a)〜(c) を確認 |
+| C21b | 配置(シート閉・バナーあり)(H18) | 375×812 で手牌 13 枚(結果バナーが出る状態)を作りシートを閉じ、結果欄の牌タップ(P4)で C3 相当の満杯にする。(a) シートは閉じたまま(`inputFocus===null`、`.bottom-sheet--open` が無い)。(b) チップ列(ドック内)が表示され、チップ列の上端 ≥ 結果バナーの下端、かつ バナー下端とチップ列上端の差 ≤ 12px(`--result-banner-gap` 8px 程度)。(c) バナーの下端がチップ表示前より、ドックの高さ分だけ上がっている(差 = ドック高さ ± 1px)。(d) ドックの下端 = ビューポート下端(± 1px)、かつドックの計算済み `padding-bottom` が `env(safe-area-inset-bottom)` と一致する(内蔵ブラウザでは 0px。iOS 実機での非 0 の確認はオーナーの実機確認に回す)。(e) C21(c) と同じ寸法条件。本番ビルドでも確認 |
+| C21c | 配置(シート閉・バナーなし)(H18) | 結果バナーが出ない状態(例: バナーを生じない手牌構成。作れない場合は `ResultBanner` を非表示にした `MainScreen` のテスト描画)でシートを閉じたままチップを出す → チップ列がビューポート最下部(ドック下端 = ビューポート下端 ± 1px)に表示され、セーフエリアの余白が付く。作れない場合は単体テスト(`BottomDock.test.tsx`)で、中身ありのとき `bottom-dock` に余白用のクラス(または `padding-bottom` に `safe-area-inset-bottom` を含む指定)が付き、中身なしのとき付かないことを確認する |
+| C21d | シート閉時の挙動(H18) | `CallChips.test.tsx`: `inputFocus===null`・`callPrompt={stage:null}`(C3)でチップ「ポン」「カン」が描画され、「カン」押下で `open-call-stage`、2段目で「戻る」押下で `close-call-stage`、候補押下で `apply-call` が dispatch される(シート開時の C18・C19 と同じ結果)。`inputFocus={type:'dora'}` ではチップ 0 個。状態テスト: シート閉で P4 相当の `add-hand-tile`(`smartCall:true`)で満杯 → `callPrompt!==null` かつ `inputFocus===null` のまま。その後 `open-sheet`(手牌)で `callPrompt===null`。`inputFocus={type:'dora'}` で同じ操作をすると `callPrompt===null` |
+| C21e | ドックの高さ変数 | `BottomDock.test.tsx`: 中身ありで `--bottom-dock-height` が 0px より大きくなり、中身が空になる・アンマウントで `0px` に戻る。`getSheetHeight()` が `--sheet-height` と `--bottom-dock-height` の和を返す(`use-sheet-height` のテスト)。シートを開閉しても `--bottom-dock-height` が `BottomSheet` に上書きされない |
 | C22 | `BottomSheet` の回帰なし | `accessory` 未指定のとき、既存の `BottomSheet` のテストとシート関連の既存受け入れテストがすべて成功 |
 | C23 | 設定 | `restoreAppSettings(null).smartMeldInput===true`。`smartMeldInput` 欠落の version 1 の保存値(theme='dark' 等)を復元すると theme は保持され `smartMeldInput===true`。不正値(文字列)は `true`。`false` を保存→復元で `false`。`ThemeSection` に「副露スマート入力」のスイッチがあり、切り替えで保存される |
-| C26 | 全経路で `smartCall` が渡る | 経路 P1〜P4 それぞれについて、設定オン(既定)で手牌13枚の状態から当該経路で満杯にする1枚(または確定)を入れ、dispatch されたアクションに `smartCall:true` が含まれること、かつ C1 相当の状況でチップが描画されることをテストで確認する(P1: `TilePalette` の牌キーのクリック、P2: `Tenkey` の確定キーのクリック、P3: `useTenkeyKeyboard` に物理キー(数字→確定キー)を送る、P4: 結果欄の牌タップの `tileActions.tsumo`)。設定オフでは同じ4経路で `smartCall:false` が渡りチップが出ないこと |
+| C26 | 全経路で `smartCall` が渡る | 経路 P1〜P4 それぞれについて、設定オン(既定)で手牌13枚の状態から当該経路で満杯にする1枚(または確定)を入れ、dispatch されたアクションに `smartCall:true` が含まれること、かつ C1 相当の状況でチップが描画されることをテストで確認する(P1: `TilePalette` の牌キーのクリック、P2: `Tenkey` の確定キーのクリック、P3: `useTenkeyKeyboard` に物理キー(数字→確定キー)を送る、P4: **シートを閉じた状態(`inputFocus===null`)**で結果欄の牌タップ(`tileActions.tsumo`)。P4 ではチップが `BottomDock` 内に描画されることまで確認する)。設定オフでは同じ4経路で `smartCall:false` が渡りチップが出ないこと |
 | C27 | 設定の置き場所(H16) | `ThemeSection` の見出しが従来どおり「テーマ」「牌」の2つのまま(I112 のテストが成功)で、「副露スマート入力」のスイッチが「牌」の見出しの後(牌のテーマの選択肢より後)の DOM 順にある |
 | C28 | requirements の例外追記(H17) | `docs/requirements.md` §4 の例外表に `#58` を根拠 Issue とするチップ列の行があり、内容が §2.7 の表と一致。更新日行に Issue #58 の追記がある |
 | C29 | 加槓の牌の形(H15) | C5 の状況で2段目(または1段目で候補1件なら候補表示用の `candidateDisplayMeld`+`meldTiles`)の加槓の牌が4枚表向き(裏牌0)。横向き用のクラス・回転指定が無い |
@@ -293,3 +319,5 @@ export interface ActionChipBarProps { 'aria-label': string; chips: readonly Acti
 - `AssistChip` の中に牌の並びを入れたときの高さ・見た目、タップ領域 48dp の確保方法(C21 で実測)。
 - `BottomSheet` の外側上端への絶対配置が、シートの開閉アニメーション・結果バナーとの重なりで想定どおりになるか(C21)。
 - 2段目でチップが多い場合(暗槓3種+戻る等)の 375px での横スクロールの使い勝手。
+
+- シート閉時のドック表示・バナー押し上げの見た目(C21b・C21c)は未実測。iOS のセーフエリアが非 0 のときの余白は内蔵ブラウザでは確認できない(オーナーの実機確認に回す)。
