@@ -3,12 +3,20 @@ import type { Rule } from '../../core/rule';
 import type { Table, Wind } from '../../core/table';
 import type { Tile } from '../../core/tile';
 import {
+  type CallCandidate,
+  type CallGroup,
+  applyCallCandidate,
+  enumerateCallCandidates,
+  groupOfCall
+} from './call-candidates';
+import {
   MAX_MELDS,
   canAddHandTile,
   canAddIndicatorTile,
   canAppendTenkeyDigitFor,
   canSetMeld,
   findDiscardIndex,
+  isHandFull,
   kindOfMeld,
   maxHandLength,
   meldOfKind,
@@ -48,6 +56,7 @@ export type SheetTarget =
   | { type: 'meld'; i: number }
   | { type: 'situation' };
 export type AppInput = Input & { uradora: Tile[] };
+export type CallPrompt = { stage: CallGroup | null };
 export interface AppState {
   screen: Screen;
   returnScreen: Screen; // ライセンス画面の「戻る」の行き先。初期値 'main'
@@ -60,6 +69,7 @@ export interface AppState {
   handOptions: HandOptions;
   sheetMode: SheetMode; // 既定 'palette'。開閉をまたいで保持
   tenkeyBuffer: string; // '0'〜'9' のみ。既定 ''
+  callPrompt: CallPrompt | null; // 副露スマート入力のプロンプト。永続化しない
 }
 export type AppAction =
   | { type: 'navigate'; screen: Screen; returnTo?: Screen | undefined }
@@ -70,7 +80,7 @@ export type AppAction =
   | { type: 'set-riichi'; riichi: HandOptions['riichi'] }
   | { type: 'set-situation'; key: SituationToggleKey; value: boolean }
   | { type: 'step'; field: 'continue' | 'deposit' | 'nuki'; delta: 1 | -1 }
-  | { type: 'add-hand-tile'; tile: Tile }
+  | { type: 'add-hand-tile'; tile: Tile; smartCall?: boolean | undefined }
   | { type: 'remove-last-hand-tile' }
   | { type: 'remove-hand-tile'; index: number }
   | { type: 'discard-hand-tile'; tile: Tile }
@@ -81,8 +91,11 @@ export type AppAction =
   | { type: 'set-sheet-mode'; mode: SheetMode }
   | { type: 'tenkey-digit'; digit: string } // '0'〜'9' の 1 文字
   | { type: 'tenkey-backspace' }
-  | { type: 'tenkey-commit'; suit: TenkeySuit }
-  | { type: 'add-hand-tiles'; tiles: Tile[] }
+  | { type: 'tenkey-commit'; suit: TenkeySuit; smartCall?: boolean | undefined }
+  | { type: 'add-hand-tiles'; tiles: Tile[]; smartCall?: boolean | undefined }
+  | { type: 'apply-call'; candidate: CallCandidate }
+  | { type: 'open-call-stage'; group: CallGroup }
+  | { type: 'close-call-stage' }
   | { type: 'add-meld' }
   | { type: 'set-meld-kind'; i: number; kind: MeldKind }
   | { type: 'set-meld-tile'; i: number; tile: Tile }
@@ -134,7 +147,8 @@ export const createInitialState = (rule: Rule): AppState => ({
   inputFocus: null,
   handOptions: createInitialHandOptions(),
   sheetMode: 'palette',
-  tenkeyBuffer: ''
+  tenkeyBuffer: '',
+  callPrompt: null
 });
 
 const removeHandTileAt = (state: AppState, index: number): AppState => {
@@ -175,7 +189,7 @@ const clearMeldTileAt = (state: AppState, i: number): AppState => {
   };
 };
 
-export const appReducer = (state: AppState, action: AppAction): AppState => {
+const reduceAppState = (state: AppState, action: AppAction): AppState => {
   switch (action.type) {
     case 'navigate':
       if (state.screen === action.screen) return state;
@@ -704,7 +718,73 @@ export const appReducer = (state: AppState, action: AppAction): AppState => {
         },
         tenkeyBuffer: ''
       };
+
+    case 'apply-call': {
+      const nextInput = applyCallCandidate(state, action.candidate);
+      if (nextInput === null) return state;
+      return {
+        ...state,
+        input: nextInput,
+        callPrompt: null,
+        tenkeyBuffer: ''
+      };
+    }
+
+    case 'open-call-stage': {
+      if (state.callPrompt === null) return state;
+      const count = enumerateCallCandidates(state).filter(
+        c => groupOfCall(c) === action.group
+      ).length;
+      if (count < 2) return state;
+      if (state.callPrompt.stage === action.group) return state;
+      return {
+        ...state,
+        callPrompt: { stage: action.group }
+      };
+    }
+
+    case 'close-call-stage': {
+      if (state.callPrompt === null || state.callPrompt.stage === null) {
+        return state;
+      }
+      return {
+        ...state,
+        callPrompt: { stage: null }
+      };
+    }
   }
+};
+
+export const appReducer = (state: AppState, action: AppAction): AppState => {
+  const next = reduceAppState(state, action);
+
+  if (
+    action.type === 'apply-call' ||
+    action.type === 'open-call-stage' ||
+    action.type === 'close-call-stage'
+  ) {
+    return next;
+  }
+
+  if (
+    action.type === 'add-hand-tile' ||
+    action.type === 'add-hand-tiles' ||
+    action.type === 'tenkey-commit'
+  ) {
+    if (
+      action.smartCall === true &&
+      !isHandFull(state.input) &&
+      isHandFull(next.input) &&
+      enumerateCallCandidates(next).length > 0
+    ) {
+      return {
+        ...next,
+        callPrompt: { stage: null }
+      };
+    }
+  }
+
+  return next.callPrompt === null ? next : { ...next, callPrompt: null };
 };
 
 export const isSilentReject = (

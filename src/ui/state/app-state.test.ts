@@ -189,7 +189,8 @@ describe('D1: 状態管理と reducer (条件6〜9)', () => {
         kanFuri: false
       },
       sheetMode: 'palette',
-      tenkeyBuffer: ''
+      tenkeyBuffer: '',
+      callPrompt: null
     };
 
     const cleared = appReducer(populated, { type: 'clear-all' });
@@ -285,7 +286,8 @@ describe('D1: 状態管理と reducer (条件6〜9)', () => {
         kanFuri: false
       },
       sheetMode: 'palette',
-      tenkeyBuffer: ''
+      tenkeyBuffer: '',
+      callPrompt: null
     });
 
     // navigate
@@ -2452,5 +2454,304 @@ describe('Issue #139: 確率・期待値の画面への遷移とヘルプの戻�
       helpFocus: null,
       helpReturn: 'main'
     });
+  });
+});
+
+describe('D4-1: 副露スマート入力 状態遷移 (C1, C3, C5, C6, C8, C11〜C16)', () => {
+  const tile = (type: 'm' | 'p' | 's' | 'z', n: number, red = false) =>
+    type === 'z'
+      ? { type, n: n as 1 | 2 | 3 | 4 | 5 | 6 | 7 }
+      : n === 5
+        ? { type, n: 5 as const, red }
+        : { type, n: n as 1 | 2 | 3 | 4 | 6 | 7 | 8 | 9 };
+
+  const createHandState = (
+    hand: ReturnType<typeof tile>[],
+    melds: AppState['input']['melds'] = [],
+    overrides: Partial<AppState> = {}
+  ): AppState => {
+    const base = createInitialState({
+      ...createDefaultRule(),
+      red: 1
+    });
+    return {
+      ...base,
+      input: { ...base.input, hand, melds },
+      inputFocus: { type: 'hand' },
+      ...overrides
+    };
+  };
+
+  it('D4-1-C1: 13枚から add-hand-tile(smartCall:true) でポン発火・apply-call 適用', () => {
+    const s13 = createHandState([
+      tile('p', 1),
+      tile('p', 1),
+      tile('p', 2),
+      tile('p', 3),
+      tile('p', 4),
+      tile('p', 6),
+      tile('p', 7),
+      tile('p', 8),
+      tile('s', 1),
+      tile('s', 2),
+      tile('s', 3),
+      tile('z', 5),
+      tile('z', 5)
+    ]);
+    const s14 = appReducer(s13, {
+      type: 'add-hand-tile',
+      tile: tile('p', 1),
+      smartCall: true
+    });
+    expect(s14.callPrompt).toEqual({ stage: null });
+
+    const applied = appReducer(s14, {
+      type: 'apply-call',
+      candidate: { kind: 'pon', tile: tile('p', 1) }
+    });
+    expect(applied.input.hand).toHaveLength(11);
+    expect(
+      applied.input.hand.filter(x => x.type === 'p' && x.n === 1)
+    ).toHaveLength(0);
+    expect(applied.input.melds).toEqual([{ type: 'pon', tile: tile('p', 1) }]);
+    expect(applied.callPrompt).toBeNull();
+    expect(applied.inputFocus).toEqual({ type: 'hand' });
+  });
+
+  it('D4-1-C8: 北抜き後に次の1枚で満杯になると再び callPrompt が出る', () => {
+    const s13 = createHandState([
+      tile('z', 4),
+      tile('p', 1),
+      tile('p', 2),
+      tile('p', 3),
+      tile('p', 4),
+      tile('p', 6),
+      tile('p', 7),
+      tile('p', 8),
+      tile('s', 1),
+      tile('s', 2),
+      tile('s', 3),
+      tile('z', 5),
+      tile('z', 5)
+    ]);
+    const s14 = appReducer(s13, {
+      type: 'add-hand-tile',
+      tile: tile('s', 9),
+      smartCall: true
+    });
+    expect(s14.callPrompt).toEqual({ stage: null });
+
+    const afterNuki = appReducer(s14, {
+      type: 'apply-call',
+      candidate: { kind: 'nuki' }
+    });
+    expect(afterNuki.input.nuki).toBe(1);
+    expect(afterNuki.input.hand).toHaveLength(13);
+    expect(afterNuki.callPrompt).toBeNull();
+
+    const s14Again = appReducer(afterNuki, {
+      type: 'add-hand-tile',
+      tile: tile('z', 5),
+      smartCall: true
+    });
+    expect(s14Again.callPrompt).toEqual({ stage: null });
+  });
+
+  it('D4-1-C11: 満杯にならない 12→13 枚の入力では callPrompt は出ない', () => {
+    const s12 = createHandState([
+      tile('p', 1),
+      tile('p', 1),
+      tile('p', 2),
+      tile('p', 3),
+      tile('p', 4),
+      tile('p', 6),
+      tile('p', 7),
+      tile('p', 8),
+      tile('s', 1),
+      tile('s', 2),
+      tile('s', 3),
+      tile('z', 5)
+    ]);
+    const s13 = appReducer(s12, {
+      type: 'add-hand-tile',
+      tile: tile('p', 1),
+      smartCall: true
+    });
+    expect(s13.callPrompt).toBeNull();
+  });
+
+  it('D4-1-C12: テンキーで 11枚に3枚確定して満杯になると末尾の牌を最後の牌として callPrompt が出る', () => {
+    const s11 = createHandState(
+      [
+        tile('p', 1),
+        tile('p', 1),
+        tile('p', 2),
+        tile('p', 3),
+        tile('p', 4),
+        tile('p', 6),
+        tile('p', 7),
+        tile('p', 8),
+        tile('s', 1),
+        tile('s', 2),
+        tile('s', 3)
+      ],
+      [],
+      { sheetMode: 'tenkey', tenkeyBuffer: '231' }
+    );
+    const s14 = appReducer(s11, {
+      type: 'tenkey-commit',
+      suit: 'p',
+      smartCall: true
+    });
+    expect(s14.input.hand).toHaveLength(14);
+    expect(s14.callPrompt).toEqual({ stage: null });
+  });
+
+  it('D4-1-C13: ランダム入力および smartCall:false / 未指定では callPrompt は出ない', () => {
+    const s13 = createHandState([
+      tile('p', 1),
+      tile('p', 1),
+      tile('p', 2),
+      tile('p', 3),
+      tile('p', 4),
+      tile('p', 6),
+      tile('p', 7),
+      tile('p', 8),
+      tile('s', 1),
+      tile('s', 2),
+      tile('s', 3),
+      tile('z', 5),
+      tile('z', 5)
+    ]);
+    const withFalse = appReducer(s13, {
+      type: 'add-hand-tile',
+      tile: tile('p', 1),
+      smartCall: false
+    });
+    expect(withFalse.callPrompt).toBeNull();
+
+    const withUndefined = appReducer(s13, {
+      type: 'add-hand-tile',
+      tile: tile('p', 1)
+    });
+    expect(withUndefined.callPrompt).toBeNull();
+
+    const afterRandom = appReducer(s13, {
+      type: 'set-random-hand',
+      kind: 'random14',
+      random: () => 0.1
+    });
+    expect(afterRandom.callPrompt).toBeNull();
+  });
+
+  it('D4-1-C14: 次の操作で callPrompt(1段目・2段目とも)が null に戻る', () => {
+    const s13 = createHandState([
+      tile('s', 1),
+      tile('s', 1),
+      tile('s', 1),
+      tile('p', 2),
+      tile('p', 3),
+      tile('p', 4),
+      tile('p', 6),
+      tile('p', 7),
+      tile('p', 8),
+      tile('s', 2),
+      tile('s', 3),
+      tile('z', 5),
+      tile('z', 5)
+    ]);
+    const stage1 = appReducer(s13, {
+      type: 'add-hand-tile',
+      tile: tile('s', 1),
+      smartCall: true
+    });
+    const stage2 = appReducer(stage1, {
+      type: 'open-call-stage',
+      group: 'kan'
+    });
+    expect(stage1.callPrompt).toEqual({ stage: null });
+    expect(stage2.callPrompt).toEqual({ stage: 'kan' });
+
+    const cancelActions: AppAction[] = [
+      { type: 'remove-last-hand-tile' },
+      { type: 'remove-hand-tile', index: 0 },
+      { type: 'open-sheet', target: { type: 'dora' } },
+      { type: 'close-sheet' },
+      { type: 'set-sheet-mode', mode: 'tenkey' },
+      { type: 'step', field: 'nuki', delta: 1 }
+    ];
+
+    for (const base of [stage1, stage2]) {
+      for (const action of cancelActions) {
+        const next = appReducer(base, action);
+        expect(next.callPrompt).toBeNull();
+      }
+    }
+  });
+
+  it('D4-1-C15: open-call-stage / close-call-stage の段遷移と候補1件時の参照不変', () => {
+    const s13 = createHandState([
+      tile('s', 1),
+      tile('s', 1),
+      tile('s', 1),
+      tile('p', 2),
+      tile('p', 3),
+      tile('p', 4),
+      tile('p', 6),
+      tile('p', 7),
+      tile('p', 8),
+      tile('s', 2),
+      tile('s', 3),
+      tile('z', 5),
+      tile('z', 5)
+    ]);
+    const stage1 = appReducer(s13, {
+      type: 'add-hand-tile',
+      tile: tile('s', 1),
+      smartCall: true
+    });
+
+    const stageKan = appReducer(stage1, {
+      type: 'open-call-stage',
+      group: 'kan'
+    });
+    expect(stageKan.callPrompt).toEqual({ stage: 'kan' });
+
+    const back = appReducer(stageKan, { type: 'close-call-stage' });
+    expect(back.callPrompt).toEqual({ stage: null });
+
+    const stagePonNoop = appReducer(stage1, {
+      type: 'open-call-stage',
+      group: 'pon'
+    });
+    expect(stagePonNoop).toBe(stage1);
+  });
+
+  it('D4-1-C16: 列挙に無い候補の apply-call は state 参照不変', () => {
+    const s13 = createHandState([
+      tile('p', 1),
+      tile('p', 1),
+      tile('p', 2),
+      tile('p', 3),
+      tile('p', 4),
+      tile('p', 6),
+      tile('p', 7),
+      tile('p', 8),
+      tile('s', 1),
+      tile('s', 2),
+      tile('s', 3),
+      tile('z', 5),
+      tile('z', 5)
+    ]);
+    const s14 = appReducer(s13, {
+      type: 'add-hand-tile',
+      tile: tile('p', 1),
+      smartCall: true
+    });
+    const invalid = appReducer(s14, {
+      type: 'apply-call',
+      candidate: { kind: 'ankan', tile: tile('p', 1) }
+    });
+    expect(invalid).toBe(s14);
   });
 });

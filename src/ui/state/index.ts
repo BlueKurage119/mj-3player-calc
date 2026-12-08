@@ -9,12 +9,25 @@ export {
   type AppInput,
   type AppState,
   type AppAction,
+  type CallPrompt,
   STEPPER_BOUNDS,
   createInitialState,
   appReducer,
   isSilentReject,
   isNukiEnabled
 } from './app-state';
+
+export {
+  type CallKind,
+  type CallCandidate,
+  type CallGroup,
+  VISIBLE_CALL_KINDS,
+  groupOfCall,
+  groupCallCandidates,
+  enumerateCallCandidates,
+  applyCallCandidate,
+  candidateDisplayMeld
+} from './call-candidates';
 
 export {
   MAX_MELDS,
