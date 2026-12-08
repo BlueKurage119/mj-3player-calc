@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
 import type React from 'react';
 import { AssistChip, ChipSet } from '../md';
 import './action-chip-bar.css';
@@ -17,33 +17,18 @@ export interface ActionChipBarProps {
 }
 
 function ActionChipItem({ chip }: { chip: ActionChip }): React.JSX.Element {
-  const chipRef = useRef<HTMLElement | null>(null);
-  const ariaLabel = chip['aria-label'];
-
-  useLayoutEffect(() => {
-    chipRef.current?.setAttribute('aria-label', ariaLabel);
-  }, [ariaLabel]);
-
-  const className = [
-    'action-chip-bar__chip',
-    chip.content !== undefined && chip.label === ''
-      ? 'action-chip-bar__chip--icon-only'
-      : ''
-  ]
-    .filter(Boolean)
-    .join(' ');
-
   return (
     <AssistChip
-      ref={chipRef}
+      variant="action"
       label={chip.label}
+      aria-label={chip['aria-label']}
       icon={
         chip.content !== undefined ? (
           <span className="action-chip-bar__content">{chip.content}</span>
         ) : undefined
       }
       onClick={chip.onClick}
-      className={className}
+      className="action-chip-bar__chip"
     />
   );
 }

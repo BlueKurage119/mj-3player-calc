@@ -4,6 +4,7 @@ import { MdAssistChip } from '@material/web/chips/assist-chip.js';
 import { MdChipSet } from '@material/web/chips/chip-set.js';
 import { MdFilterChip } from '@material/web/chips/filter-chip.js';
 import { setRef } from './ref-utils';
+import './assist-chip.css';
 
 const REGISTERED = [MdChipSet, MdFilterChip, MdAssistChip] as const;
 
@@ -87,9 +88,17 @@ export function FilterChip(props: FilterChipProps): React.JSX.Element {
   );
 }
 
+export type AssistChipVariant = 'default' | 'action';
+
 export interface AssistChipProps {
   ref?: React.Ref<HTMLElement> | undefined;
+  /**
+   * 'action': tertiary-container 背景・小さい角丸・シートと同じ影で浮かせた行為チップ。
+   * アイコンのみ(label が空で icon あり)のときは左右余白を詰める
+   */
+  variant?: AssistChipVariant | undefined;
   label: string;
+  'aria-label'?: string | undefined;
   disabled?: boolean | undefined;
   onClick?: React.MouseEventHandler<HTMLElement> | undefined;
   icon?: React.ReactNode | undefined;
@@ -97,19 +106,39 @@ export interface AssistChipProps {
 }
 
 export function AssistChip(props: AssistChipProps): React.JSX.Element {
-  const { ref, label, disabled, onClick, icon, className } = props;
+  const {
+    ref,
+    variant = 'default',
+    label,
+    'aria-label': ariaLabel,
+    disabled,
+    onClick,
+    icon,
+    className
+  } = props;
 
   const handleRef = (el: HTMLElement | null) => {
     setRef(ref, el);
   };
 
+  const classes = [
+    variant === 'action' ? 'md-assist-chip--action' : '',
+    variant === 'action' && label === '' && icon
+      ? 'md-assist-chip--icon-only'
+      : '',
+    className ?? ''
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: カスタム要素自身がキーボードによる click 発火を処理するため
     <md-assist-chip
       ref={handleRef}
+      aria-label={ariaLabel}
       disabled={disabled}
       onClick={onClick}
-      className={className}
+      className={classes === '' ? undefined : classes}
     >
       {icon ? <span slot="icon">{icon}</span> : null}
       {label}

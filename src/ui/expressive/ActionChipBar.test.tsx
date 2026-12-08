@@ -132,3 +132,46 @@ describe('D4-1: ActionChipBar (C20, C24)', () => {
     ).toBe('');
   });
 });
+
+describe('D4-1: --md-assist-chip-* の上書きはラッパー側に集約する', () => {
+  it('D4-1-wrapper: expressive 配下の CSS/TSX は --md-assist-chip- を直接指定せず、ラッパー CSS が持つ', () => {
+    const barCss = readFileSync(
+      path.resolve(process.cwd(), 'src/ui/expressive/action-chip-bar.css'),
+      'utf8'
+    );
+    const barTsx = readFileSync(
+      path.resolve(process.cwd(), 'src/ui/expressive/ActionChipBar.tsx'),
+      'utf8'
+    );
+    const wrapperCss = readFileSync(
+      path.resolve(process.cwd(), 'src/ui/md/assist-chip.css'),
+      'utf8'
+    );
+    expect(barCss).not.toContain('--md-assist-chip-');
+    expect(barTsx).not.toContain('--md-assist-chip-');
+    expect(wrapperCss).toContain('--md-assist-chip-container-height');
+  });
+
+  it('D4-1-wrapper-variant: variant="action" がラッパーのクラスを付け、アイコンのみなら icon-only も付く', () => {
+    const { container } = render(
+      <ActionChipBar
+        aria-label="x"
+        chips={[
+          {
+            id: 'a',
+            label: '',
+            'aria-label': 'ア',
+            content: <i />,
+            onClick() {}
+          },
+          { id: 'b', label: 'ラベル', 'aria-label': 'イ', onClick() {} }
+        ]}
+      />
+    );
+    const [a, b] = Array.from(container.querySelectorAll('md-assist-chip'));
+    expect(a?.classList.contains('md-assist-chip--action')).toBe(true);
+    expect(a?.classList.contains('md-assist-chip--icon-only')).toBe(true);
+    expect(b?.classList.contains('md-assist-chip--action')).toBe(true);
+    expect(b?.classList.contains('md-assist-chip--icon-only')).toBe(false);
+  });
+});
