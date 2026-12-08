@@ -1,6 +1,7 @@
 import type React from 'react';
 import { instantiateMeld } from '../../core/input';
 import type { Tile as CoreTile } from '../../core/tile';
+import { SYMBOL_BACKSPACE, SYMBOL_KEYBOARD_RETURN, SymbolIcon } from '../icons';
 import { Button, IconButton } from '../md';
 import {
   canAddHandTile,
@@ -12,7 +13,7 @@ import {
   useAppState
 } from '../state';
 import { Tile, tileLabelOf } from '../tile';
-import { SYMBOL_BACKSPACE, SYMBOL_KEYBOARD_RETURN, SymbolIcon } from '../icons';
+import { useSmartCallFlag } from './call-actions';
 import './tile-palette.css';
 
 const ROW_1_SOU: readonly CoreTile[] = [
@@ -68,6 +69,7 @@ const tileKeyOf = (tile: CoreTile): string =>
 export function TilePalette(): React.JSX.Element {
   const state = useAppState();
   const dispatch = useAppDispatch();
+  const smartCall = useSmartCallFlag();
   const hasRed = state.rule.red > 0;
   const focus = state.inputFocus;
 
@@ -79,7 +81,7 @@ export function TilePalette(): React.JSX.Element {
       disabled = true;
     } else if (focus?.type === 'hand') {
       disabled = !canAddHandTile(state, tile);
-      onTileClick = () => dispatch({ type: 'add-hand-tile', tile });
+      onTileClick = () => dispatch({ type: 'add-hand-tile', tile, smartCall });
     } else if (focus?.type === 'dora' || focus?.type === 'uradora') {
       const target = focus.type;
       disabled = !canAddIndicatorTile(state, target, tile);

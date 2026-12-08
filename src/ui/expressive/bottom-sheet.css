@@ -43,6 +43,17 @@
   }
 }
 
+.bottom-sheet__accessory {
+  position: absolute;
+  bottom: 100%;
+  inset-inline: 0;
+  pointer-events: none;
+}
+
+.bottom-sheet__accessory > * {
+  pointer-events: auto;
+}
+
 .bottom-sheet__header {
   display: flex;
   align-items: center;

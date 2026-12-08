@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { AppAction, SheetMode, SheetTarget } from '../state';
 import { useAppDispatch, useAppState } from '../state';
+import { useSmartCallFlag } from './call-actions';
 import {
   type TenkeyKeyCommand,
   mapTenkeyKey,
@@ -49,6 +50,7 @@ export const resolveKeyboardAction = (
 export function useTenkeyKeyboard(): void {
   const { inputFocus, sheetMode } = useAppState();
   const dispatch = useAppDispatch();
+  const smartCall = useSmartCallFlag();
 
   const isFocused = isSheetKeyboardTarget(inputFocus);
 
@@ -62,7 +64,9 @@ export function useTenkeyKeyboard(): void {
       const action = resolveKeyboardAction(command, sheetMode, inputFocus);
       if (action !== null) {
         e.preventDefault();
-        dispatch(action);
+        dispatch(
+          action.type === 'tenkey-commit' ? { ...action, smartCall } : action
+        );
       }
     };
 
@@ -70,5 +74,5 @@ export function useTenkeyKeyboard(): void {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isFocused, inputFocus, sheetMode, dispatch]);
+  }, [isFocused, inputFocus, sheetMode, dispatch, smartCall]);
 }

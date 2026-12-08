@@ -36,6 +36,12 @@ export {
 } from './Snackbar';
 
 export {
+  ActionChipBar,
+  type ActionChip,
+  type ActionChipBarProps
+} from './ActionChipBar';
+
+export {
   CompletionCheck,
   type CompletionCheckProps
 } from './CompletionCheck';

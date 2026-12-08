@@ -12,6 +12,8 @@ import {
   isSheetKeyboardTarget,
   useTenkeyKeyboard
 } from '../input';
+import { CallChips } from '../input/CallChips';
+import { useSmartCallFlag } from '../input/call-actions';
 import {
   type AppAction,
   STEPPER_BOUNDS,
@@ -84,6 +86,7 @@ export function MainScreen(): React.JSX.Element {
   const { rule, table, input, inputFocus, sheetMode, handOptions } =
     useAppState();
   const dispatch = useAppDispatch();
+  const smartCall = useSmartCallFlag();
   const resultState = useResult();
   const dispatchTimestampRef = useRef<number | null>(null);
 
@@ -97,7 +100,8 @@ export function MainScreen(): React.JSX.Element {
   };
 
   const tileActions = {
-    tsumo: (tile: CoreTile) => trackedDispatch({ type: 'add-hand-tile', tile }),
+    tsumo: (tile: CoreTile) =>
+      trackedDispatch({ type: 'add-hand-tile', tile, smartCall }),
     discard: (tile: CoreTile) =>
       trackedDispatch({ type: 'discard-hand-tile', tile })
   };
@@ -275,6 +279,7 @@ export function MainScreen(): React.JSX.Element {
         open={sheetOpen}
         onClose={() => dispatch({ type: 'close-sheet' })}
         aria-label="入力パネル"
+        accessory={<CallChips />}
         header={
           inputFocus && isSheetKeyboardTarget(inputFocus) ? (
             <SheetModeToggle />
