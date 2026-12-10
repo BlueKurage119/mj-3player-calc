@@ -1,6 +1,7 @@
 import {
   Suspense,
   lazy,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -10,7 +11,11 @@ import type React from 'react';
 import { Snackbar } from '../expressive';
 import { useAppDispatch, useAppState } from '../state';
 import { isInputEmpty } from './is-input-empty';
-import { type SharedHand, parseSharedHand } from './parse-shared-hand';
+import {
+  type SharedHand,
+  isRuleMismatch,
+  parseSharedHand
+} from './parse-shared-hand';
 import { useSetSharedHandUiFlags } from './SharedHandUiContext';
 
 const SharedHandConfirmDialog = lazy(() => import('./SharedHandConfirmDialog'));
@@ -43,12 +48,13 @@ export function SharedHandLoader(): React.JSX.Element {
   inputRef.current = input;
   pendingRef.current = pending;
 
-  useEffect(() => {
-    const showNotice = (message: string): void => {
-      noticeSeq.current += 1;
-      setNotice({ id: noticeSeq.current, message });
-    };
+  // 通知は pending の間は表示を保留し、ダイアログが閉じてから出す(最新のもので置き換わる)
+  const showNotice = useCallback((message: string): void => {
+    noticeSeq.current += 1;
+    setNotice({ id: noticeSeq.current, message });
+  }, []);
 
+  useEffect(() => {
     const handle = (hash: string): void => {
       const result = parseSharedHand(hash, ruleRef.current);
       // none は状態を一切変えない(StrictMode の二重実行で 1 回目の結果を消さないため)
@@ -82,17 +88,18 @@ export function SharedHandLoader(): React.JSX.Element {
     return () => {
       window.removeEventListener('hashchange', onHashChange);
     };
-  }, [dispatch]);
+  }, [dispatch, showNotice]);
 
+  const noticeVisible = notice !== null && pending === null;
   useEffect(() => {
-    if (notice === null) return;
+    if (notice === null || !noticeVisible) return;
     const timer = setTimeout(() => {
       setNotice(null);
     }, SHARED_HAND_NOTICE_DURATION_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [notice]);
+  }, [notice, noticeVisible]);
 
   const noticeActive = notice !== null;
   const confirmPending = pending !== null;
@@ -103,7 +110,7 @@ export function SharedHandLoader(): React.JSX.Element {
   return (
     <>
       <Snackbar
-        open={notice !== null}
+        open={noticeVisible}
         message={notice?.message ?? ''}
         actionLabel="閉じる"
         onAction={() => {
@@ -114,8 +121,13 @@ export function SharedHandLoader(): React.JSX.Element {
         <Suspense fallback={null}>
           <SharedHandConfirmDialog
             onConfirm={() => {
-              dispatch({ type: 'load-shared-hand', value: pending });
               setPending(null);
+              // 確認待ちの間にルールが変わっていたら適用しない
+              if (isRuleMismatch(pending, ruleRef.current)) {
+                showNotice(RULE_MISMATCH_NOTICE);
+                return;
+              }
+              dispatch({ type: 'load-shared-hand', value: pending });
             }}
             onCancel={() => {
               setPending(null);

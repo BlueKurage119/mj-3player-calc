@@ -180,10 +180,11 @@ describe('Issue #215: SharedHandLoader', () => {
 
     fireHashChange('#v=1&h=456s');
     fireHashChange('#v=1&h=2m');
-    expect(notices(container)).toEqual([INVALID_NOTICE]);
+    expect(notices(container)).toEqual([]);
     expect(latest.input).toBe(before);
 
     fireEvent.click(getByTestId('confirm-cancel'));
+    expect(notices(container)).toEqual([INVALID_NOTICE]);
     expect(container.querySelector('[data-testid="confirm"]')).toBeNull();
     expect(latest.input).toBe(before);
     expect(window.location.hash).toBe('');
@@ -211,6 +212,88 @@ describe('Issue #215: SharedHandLoader', () => {
     });
     fireHashChange('#v=1&h=456s');
     expect(latest.input.hand).toEqual([]);
+  });
+
+  it('確認待ちの間に北が役牌に変わると、「開く」で適用されず通知が出て入力が残る', async () => {
+    const { container, getByTestId, findByTestId } = mountApp();
+    act(() => {
+      dispatchRef({ type: 'add-hand-tile', tile: { type: 'm', n: 1 } });
+    });
+    const before = latest.input;
+    fireHashChange('#v=1&h=123p&n=1');
+    await findByTestId('confirm');
+    act(() => {
+      dispatchRef({
+        type: 'set-rule',
+        rule: { ...createDefaultRule(), north: 'yakuhai' }
+      });
+    });
+    fireEvent.click(getByTestId('confirm-open'));
+    expect(latest.input).toEqual(before);
+    expect(container.querySelector('[data-testid="confirm"]')).toBeNull();
+    expect(notices(container)).toEqual([RULE_MISMATCH_NOTICE]);
+  });
+
+  it('確認待ちの間に赤の枚数が変わっても、合っていれば従来どおり適用される', async () => {
+    const { getByTestId, findByTestId } = mountApp();
+    act(() => {
+      dispatchRef({ type: 'add-hand-tile', tile: { type: 'm', n: 1 } });
+    });
+    fireHashChange('#v=1&h=123p');
+    await findByTestId('confirm');
+    act(() => {
+      dispatchRef({
+        type: 'set-rule',
+        rule: { ...createDefaultRule(), red: 2 }
+      });
+    });
+    // red 変更で入力は全消去されるが、確認待ちの牌姿は現在のルールで有効
+    fireEvent.click(getByTestId('confirm-open'));
+    expect(latest.input.hand).toHaveLength(3);
+  });
+
+  it('確認待ち中の通知は保留し、キャンセル後に表示してそこから 6 秒で消す', async () => {
+    const { container, getByTestId, findByTestId } = mountApp();
+    act(() => {
+      dispatchRef({ type: 'add-hand-tile', tile: { type: 'm', n: 1 } });
+    });
+    fireHashChange('#v=1&h=123p');
+    await findByTestId('confirm');
+    vi.useFakeTimers();
+    fireHashChange('#v=1&h=2m');
+    act(() => {
+      vi.advanceTimersByTime(SHARED_HAND_NOTICE_DURATION_MS * 2);
+    });
+    expect(notices(container)).toEqual([]);
+
+    fireEvent.click(getByTestId('confirm-cancel'));
+    expect(notices(container)).toEqual([INVALID_NOTICE]);
+    act(() => {
+      vi.advanceTimersByTime(SHARED_HAND_NOTICE_DURATION_MS - 1);
+    });
+    expect(notices(container)).toEqual([INVALID_NOTICE]);
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(notices(container)).toEqual([]);
+  });
+
+  it('保留中の通知がある間も更新通知は割り込まない', async () => {
+    mockUsePwaUpdate.mockReturnValue({
+      needRefresh: true,
+      updating: false,
+      applyUpdate: () => Promise.resolve()
+    });
+    const { container, getByTestId, findByTestId } = mountApp();
+    act(() => {
+      dispatchRef({ type: 'add-hand-tile', tile: { type: 'm', n: 1 } });
+    });
+    fireHashChange('#v=1&h=123p');
+    await findByTestId('confirm');
+    fireHashChange('#v=1&h=2m');
+    expect(notices(container)).toEqual([]);
+    fireEvent.click(getByTestId('confirm-cancel'));
+    expect(notices(container)).toEqual([INVALID_NOTICE]);
   });
 
   it('AC-15: 全消去の後は確認なしで置き換わる', () => {

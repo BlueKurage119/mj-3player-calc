@@ -181,7 +181,7 @@ function isStructurallyValid(value: SharedHand): boolean {
 }
 
 /** 受け手のルールで入力できない牌姿か(§4.2) */
-function violatesRule(value: SharedHand, rule: Rule): boolean {
+export function isRuleMismatch(value: SharedHand, rule: Rule): boolean {
   if (rule.north === 'yakuhai' && value.nuki > 0) return true;
   const { hand, melds, dora, uradora, nuki } = value;
   if (rule.red === 0) {
@@ -212,6 +212,6 @@ export function parseSharedHand(
   if (value === null || !isStructurallyValid(value)) {
     return { kind: 'invalid' };
   }
-  if (violatesRule(value, rule)) return { kind: 'rule-mismatch' };
+  if (isRuleMismatch(value, rule)) return { kind: 'rule-mismatch' };
   return { kind: 'ok', value };
 }
