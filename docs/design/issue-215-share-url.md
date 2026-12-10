@@ -402,7 +402,7 @@ reducer は次のように状態を更新する。
   - 「全消去」の後に同じ URL を開くと、ダイアログなしで置き換わる。
 - [ ] AC-16 リンクのコピー。
   - AC-13 の和了カードの共有ボタン行の末尾にリンクのボタンがある。押すと「リンクをコピーしました」が出る。
-  - `navigator.clipboard.readText()` で読んだ文字列が `https://bluekurage119.github.io/mj-3player-calc/#v=1&h=123p456p789s555z11p&d=9p&w=ws` である(既定の `SHARE_URL` の場合)。
+  - クリップボードに書かれた文字列が `https://bluekurage119.github.io/mj-3player-calc/#v=1&h=123456p789s555z11p&d=9p&w=ws` である(既定の `SHARE_URL` の場合。牌列は §3.3 のとおり `tilesToMpsz` の正規形で、同じ色の連続をまとめる)。`navigator.clipboard.readText()` が権限で拒否される環境では、`writeText` をスタブして渡された文字列で確認してよい。
   - そのハッシュ部分を `<P>` に付けて新規タブで開くと、同じ牌姿・風が復元される。
   - `writeText` を失敗させる(DevTools で `navigator.clipboard.writeText = () => Promise.reject()`)と、「リンクをコピーできませんでした」が出る。
 - [ ] AC-17 375px 幅で、和了カードの 4 つのボタンが 1 行に収まり、互いに重ならない。各ボタンの `getBoundingClientRect` で確認する。
