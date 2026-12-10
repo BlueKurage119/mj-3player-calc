@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { AppAction, SheetMode, SheetTarget } from '../state';
 import { useAppDispatch, useAppState } from '../state';
+import { useSharedHandUiFlags } from '../share-link/SharedHandUiContext';
 import { useSmartCallFlag } from './call-actions';
 import {
   type TenkeyKeyCommand,
@@ -52,7 +53,9 @@ export function useTenkeyKeyboard(): void {
   const dispatch = useAppDispatch();
   const smartCall = useSmartCallFlag();
 
-  const isFocused = isSheetKeyboardTarget(inputFocus);
+  const { confirmPending } = useSharedHandUiFlags();
+  // 牌姿の確認ダイアログが出ている間は物理キーを受けない(Issue #215)
+  const isFocused = isSheetKeyboardTarget(inputFocus) && !confirmPending;
 
   useEffect(() => {
     if (!isFocused) return;

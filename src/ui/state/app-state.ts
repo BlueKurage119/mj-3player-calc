@@ -2,6 +2,7 @@ import type { HandOptions, Input, Meld } from '../../core/input';
 import type { Rule } from '../../core/rule';
 import type { Table, Wind } from '../../core/table';
 import type { Tile } from '../../core/tile';
+import type { SharedHand } from '../share-link/parse-shared-hand';
 import {
   type CallCandidate,
   type CallGroup,
@@ -103,7 +104,8 @@ export type AppAction =
   | { type: 'remove-meld'; i: number }
   | { type: 'add-indicator-tile'; target: IndicatorTarget; tile: Tile }
   | { type: 'remove-last-indicator-tile'; target: IndicatorTarget }
-  | { type: 'clear-indicators'; target: IndicatorTarget };
+  | { type: 'clear-indicators'; target: IndicatorTarget }
+  | { type: 'load-shared-hand'; value: SharedHand };
 export const STEPPER_BOUNDS = {
   continue: [0, 99],
   deposit: [0, 99],
@@ -393,6 +395,33 @@ const reduceAppState = (state: AppState, action: AppAction): AppState => {
         inputFocus: null,
         tenkeyBuffer: ''
       };
+
+    case 'load-shared-hand': {
+      const { value } = action;
+      return {
+        ...state,
+        screen: 'main',
+        returnScreen: 'main',
+        helpFocus: null,
+        helpReturn: 'main',
+        input: {
+          hand: value.hand,
+          melds: value.melds,
+          dora: value.dora,
+          uradora: value.uradora,
+          nuki: value.nuki
+        },
+        table: {
+          ...state.table,
+          round: value.round,
+          seat: value.seat
+        },
+        handOptions: createInitialHandOptions(),
+        inputFocus: null,
+        tenkeyBuffer: '',
+        callPrompt: null
+      };
+    }
 
     case 'set-random-hand': {
       const random = action.random ?? Math.random;

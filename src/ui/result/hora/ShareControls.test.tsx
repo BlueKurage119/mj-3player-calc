@@ -179,6 +179,37 @@ describe('ShareControls / PointDiff 連携 (H2-AC6, H2-AC14)', () => {
     expect(allLabels).toEqual(['画像を共有', '画像を保存', '画像をコピー']);
   });
 
+  it('Issue #215 AC-11: writeText があるときだけ牌姿のリンクボタンが共有→保存→コピーの後ろに出る', () => {
+    const ron = getFirstRonHora(winningHand);
+    const context = {
+      table: southTable,
+      rule: DEFAULT_RULE,
+      share: makeShareInput(winningHand)
+    };
+    const labelsOf = (): (string | undefined)[] =>
+      Array.from(
+        renderToStaticMarkup(
+          <ShareControls hora={ron} context={context} />
+        ).matchAll(/aria-label="([^"]+)"/g)
+      ).map(m => m[1]);
+
+    vi.stubGlobal('navigator', { clipboard: {} });
+    vi.stubGlobal('ClipboardItem', undefined);
+    expect(labelsOf()).toEqual(['画像を保存']);
+
+    vi.stubGlobal('navigator', {
+      canShare: () => true,
+      clipboard: { write: vi.fn(), writeText: vi.fn() }
+    });
+    vi.stubGlobal('ClipboardItem', class {});
+    expect(labelsOf()).toEqual([
+      '画像を共有',
+      '画像を保存',
+      '画像をコピー',
+      '牌姿のリンクをコピー'
+    ]);
+  });
+
   it('H2-AC14: コピー押下で await 前に ClipboardItem と clipboard.write が同期に呼ばれる', async () => {
     const ron = getFirstRonHora(winningHand);
     const context = {

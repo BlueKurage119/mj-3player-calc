@@ -5,6 +5,7 @@ import {
   SYMBOL_ARROW_BACK,
   SYMBOL_CONTENT_COPY,
   SYMBOL_DOWNLOAD,
+  SYMBOL_LINK,
   SYMBOL_MORE_VERT,
   SYMBOL_REMOVE,
   SYMBOL_SHARE
@@ -58,8 +59,15 @@ describe('インライン SVG の Symbols 化: 新規定数', () => {
     );
   });
 
-  it('定数の総数は 17 個である', () => {
+  it('SYMBOL_LINK は公式 link_24px.svg のパスと完全一致する', () => {
+    // 理由: 公式 SVG の d を書き写した値と完全一致を確かめるため
+    expect(SYMBOL_LINK).toBe(
+      'M440-280H280q-83 0-141.5-58.5T80-480q0-83 58.5-141.5T280-680h160v80H280q-50 0-85 35t-35 85q0 50 35 85t85 35h160v80ZM320-440v-80h320v80H320Zm200 160v-80h160q50 0 85-35t35-85q0-50-35-85t-85-35H520v-80h160q83 0 141.5 58.5T880-480q0 83-58.5 141.5T680-280H520Z'
+    );
+  });
+
+  it('定数の総数は 18 個である', () => {
     // 理由: 定数の追加・削除漏れ(出典・ライセンス表記の更新漏れ)を検知するため
-    expect(Object.keys(symbolPaths)).toHaveLength(17);
+    expect(Object.keys(symbolPaths)).toHaveLength(18);
   });
 });

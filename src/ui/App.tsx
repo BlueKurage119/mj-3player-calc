@@ -15,6 +15,8 @@ import {
 } from './app-mode';
 import { PwaUpdatePrompt } from './pwa/PwaUpdatePrompt';
 import { MainScreen } from './screen/MainScreen';
+import { SharedHandLoader } from './share-link/SharedHandLoader';
+import { SharedHandUiProvider } from './share-link/SharedHandUiContext';
 import { AppStateProvider, useAppState } from './state';
 import { useTileTheme } from './theme';
 import { TileThemeContext, prefetchDarkTiles } from './tile';
@@ -129,8 +131,11 @@ export const App = (): React.JSX.Element => {
   return (
     <TileThemeProvider>
       <AppStateProvider>
-        <AppContent />
-        <PwaUpdatePrompt />
+        <SharedHandUiProvider>
+          <AppContent />
+          <PwaUpdatePrompt />
+          <SharedHandLoader />
+        </SharedHandUiProvider>
       </AppStateProvider>
     </TileThemeProvider>
   );
