@@ -4,11 +4,17 @@ import type { ScoredHora } from '../../../core/result';
 import {
   SYMBOL_CONTENT_COPY,
   SYMBOL_DOWNLOAD,
+  SYMBOL_LINK,
   SYMBOL_SHARE,
   SymbolIcon
 } from '../../icons';
 import { IconButton } from '../../md';
 import { detectShareSupport, loadShareModule } from '../../share';
+import {
+  buildSharedHandUrl,
+  copySharedHandUrl,
+  sharedHandFromContext
+} from '../../share-link/build-shared-hand-url';
 import type { ResultContext, ShareInput } from './HoraDetail';
 
 const COPY_STATUS_DURATION_MS = 4000;
@@ -127,7 +133,19 @@ export function createShareHandlers(deps: ShareHandlerDeps) {
     }
   };
 
-  return { handleShare, handleSave, handleCopy };
+  const handleCopyLink = () => {
+    clearStatus();
+    // クリックハンドラの同期区間内で writeText を呼ぶ (Safari 対応)
+    void copySharedHandUrl(context.share, context.table).then(ok => {
+      if (ok) {
+        showStatus('リンクをコピーしました', COPY_STATUS_DURATION_MS);
+      } else {
+        showStatus('リンクをコピーできませんでした');
+      }
+    });
+  };
+
+  return { handleShare, handleSave, handleCopy, handleCopyLink };
 }
 
 /** 共有・保存・コピーのアイコンボタン群 */
@@ -136,6 +154,10 @@ export function ShareControls({
   context
 }: ShareControlsProps): React.JSX.Element {
   const support = detectShareSupport();
+  const showLink =
+    support.copyText &&
+    buildSharedHandUrl(sharedHandFromContext(context.share, context.table)) !==
+      null;
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -179,14 +201,15 @@ export function ShareControls({
     preparedRef.current = null;
   }, [hora, shareInput]);
 
-  const { handleShare, handleSave, handleCopy } = createShareHandlers({
-    hora,
-    context,
-    preparedRef,
-    setBusy,
-    clearStatus,
-    showStatus
-  });
+  const { handleShare, handleSave, handleCopy, handleCopyLink } =
+    createShareHandlers({
+      hora,
+      context,
+      preparedRef,
+      setBusy,
+      clearStatus,
+      showStatus
+    });
 
   return (
     <div className="share-controls">
@@ -220,6 +243,17 @@ export function ShareControls({
             onClick={handleCopy}
           >
             <SymbolIcon d={SYMBOL_CONTENT_COPY} />
+          </IconButton>
+        ) : null}
+        {showLink ? (
+          <IconButton
+            variant="standard"
+            label="牌姿のリンクをコピー"
+            disabled={busy}
+            className="share-controls__button"
+            onClick={handleCopyLink}
+          >
+            <SymbolIcon d={SYMBOL_LINK} />
           </IconButton>
         ) : null}
       </div>

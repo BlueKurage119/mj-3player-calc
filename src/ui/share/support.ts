@@ -1,6 +1,8 @@
 export interface ShareSupport {
   share: boolean;
   copy: boolean;
+  /** 文字列をクリップボードへ書ける(牌姿リンクのコピー用) */
+  copyText: boolean;
 }
 
 /** Web Share API (files) と Clipboard PNG 書き込みの対応状況を同期判定する */
@@ -24,5 +26,9 @@ export function detectShareSupport(): ShareSupport {
     typeof navigator !== 'undefined' &&
     typeof navigator.clipboard?.write === 'function';
 
-  return { share, copy };
+  const copyText =
+    typeof navigator !== 'undefined' &&
+    typeof navigator.clipboard?.writeText === 'function';
+
+  return { share, copy, copyText };
 }

@@ -822,26 +822,42 @@ describe('SNS共有画像データ・レイアウト・ユーティリティ (H2
   it('H2-AC14: detectShareSupport は canShare と ClipboardItem の有無を同期判定する', () => {
     vi.stubGlobal('navigator', {});
     vi.stubGlobal('ClipboardItem', undefined);
-    expect(detectShareSupport()).toEqual({ share: false, copy: false });
+    expect(detectShareSupport()).toEqual({
+      share: false,
+      copy: false,
+      copyText: false
+    });
 
     vi.stubGlobal('navigator', {
       canShare: () => false,
       clipboard: { write: vi.fn() }
     });
     vi.stubGlobal('ClipboardItem', class {});
-    expect(detectShareSupport()).toEqual({ share: false, copy: true });
+    expect(detectShareSupport()).toEqual({
+      share: false,
+      copy: true,
+      copyText: false
+    });
 
     vi.stubGlobal('navigator', {
       canShare: () => true,
       clipboard: {}
     });
-    expect(detectShareSupport()).toEqual({ share: true, copy: false });
+    expect(detectShareSupport()).toEqual({
+      share: true,
+      copy: false,
+      copyText: false
+    });
 
     vi.stubGlobal('navigator', {
       canShare: () => true,
       clipboard: { write: vi.fn() }
     });
-    expect(detectShareSupport()).toEqual({ share: true, copy: true });
+    expect(detectShareSupport()).toEqual({
+      share: true,
+      copy: true,
+      copyText: false
+    });
   });
 
   it('H2-AC14, H2-AC10: renderShareImage は背景→印→牌列→印の文字の順で描画し、QR は4モジュール以上のクワイエットゾーンを持つ', async () => {
