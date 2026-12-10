@@ -186,7 +186,7 @@ reducer は次のように状態を更新する。
 | 手牌のみ 14 枚、東場東家 | `#v=1&h=11199m123p456s777z` | 25 / 73 |
 | 門前 14 枚(赤 1)・ドラ表示 1・南場西家 | `#v=1&h=123406p789s111z55p&d=9p&w=sw` | 35 / 83 |
 | 副露 3(赤ポン含む)+手牌 3・表示 5+5・北 4 | `#v=1&h=99m5p&m=p0p.k7z.a1z&d=19m11p9s&u=99p234s&n=4&w=ws` | 56 / 104 |
-| 色が 1 枚ごとに替わる 14 枚・表示 5+5・北 4(最悪級) | `#v=1&h=1m1p1s1z9m9p9s2z3z5z6z7z1m1p&d=1m1p1s9m9p&u=1s9s2z3z5z&n=4&w=ss` | 70 / 118 |
+| 色がほぼ 1 枚ごとに替わる 14 枚・表示 5+5・北 4(最悪級) | `#v=1&h=1m1p1s1z9m9p9s23567z1m1p&d=1m1p1s9m9p&u=19s235z&n=4&w=ss` | 63 / 111 |
 
 いずれも赤 1(既定)・北抜きのルールで入力可能な牌姿である。
 
@@ -335,7 +335,7 @@ reducer は次のように状態を更新する。
 | --- | --- | --- |
 | 基準の初回 JS | `npm run build` の後 `gzip -9 -c dist/assets/index-BXczaKM6.js \| wc -c` | 135,946 B |
 | `md-dialog` の所在 | `grep -c "md-dialog" dist/assets/index-BXczaKM6.js` / `grep -l "md-dialog" dist/assets/*.js` | 0 / `SettingsScreen-CkE_YocN.js` のみ |
-| URL 長 | `node -e 'const B="https://bluekurage119.github.io/mj-3player-calc/"; for (const h of [<§3.4 の 4 文字列>]) console.log(h.length, (B+h).length)'` | 25/73, 35/83, 56/104, 70/118 |
+| URL 長 | `node -e 'const B="https://bluekurage119.github.io/mj-3player-calc/"; for (const h of [<§3.4 の 4 文字列>]) console.log(h.length, (B+h).length)'` | 25/73, 35/83, 56/104, 63/111(4 本目は製造時の指摘で生成側の正規形に訂正し、再計測) |
 | `instantiateMeld`・`canSetMeld`・`tilesToMpsz`・`App.tsx`・`slots.tsx` の実装 | `sed -n` で該当行を確認 | §1.2 のとおり |
 | `replaceState` が `hashchange` を発火しない/ハッシュがサーバーに送られない | 未確認 | 未確認(AC-14・AC-15 で実物確認) |
 | PWA へのリンクの振り分け | 未確認 | 未確認・対象外 |
